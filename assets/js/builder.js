@@ -252,6 +252,91 @@
     svg.appendChild(p);
   }
 
+
+  /* ---------- the moon reading PDF, previewed on the page (mirrors lib/reading-pdf.js) ---------- */
+  function starsSVG(n, seed, color, avoid) {
+    var x = seed, d = '';
+    function rnd() { x = (x * 16807) % 2147483647; return x / 2147483647; }
+    for (var i = 0; i < n; i++) {
+      var cx = rnd() * 612, cy = rnd() * 792, r = 0.25 + rnd() * rnd() * 1.1, op = 0.18 + rnd() * 0.5;
+      if (avoid && avoid(cx, cy)) continue;
+      d += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + r.toFixed(2) + '" fill="' + color + '" opacity="' + op.toFixed(2) + '"/>';
+    }
+    return '<svg class="pp-stars" viewBox="0 0 612 792" preserveAspectRatio="none" aria-hidden="true">' + d + '</svg>';
+  }
+  function seedOf(str) { var h = 7; String(str).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 2147483647; }); return h || 7; }
+  function capFirst(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function tidyReading(t) { return String(t || '').replace(/\s*Add a birth time to be sure\./g, ''); }
+  function isLightHex(hex) { var n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 160; }
+  function medal(m, id, th, size) {
+    return '<span class="pp-medal" style="width:calc(' + (size * 1.24) + ' * var(--pt));background:' + th.bg + ';border-color:' + th.gold + '"><span style="width:calc(' + size + ' * var(--pt))">' + moonSVG(m, id, th.earth, false) + '</span></span>';
+  }
+  function renderReadingPages(el, o, theme, idp) {
+    if (!el) return;
+    var th = THEMES[theme] || THEMES.midnight, b = build(o), secs = reading(o, b), names = b.n1 + ' & ' + b.n2;
+    var nameSize = Math.min(46, 480 / Math.max(1, names.length * 0.42));
+    var band = isLightHex(th.bg) ? th.gold : th.bg;
+    var foot = function (n) { return '<div class="pp-foot"><span>OUR MOONS &nbsp;·&nbsp; ' + esc(names.toUpperCase()) + '</span><span>' + n + '</span></div>'; };
+    var kick = function (t) { return '<div class="pp-kick">' + t + '</div>'; };
+    var sizes = [112, 160, 112];
+    var cover = '<div class="pp-page" style="background:' + th.bg + ';color:' + th.text + '">' +
+      starsSVG(120, seedOf(names), th.gold, function (x, y) { return x > 70 && x < 542 && [[56, 100], [118, 210], [245, 485], [512, 612], [670, 730]].some(function (r) { return y > r[0] && y < r[1]; }); }) +
+      '<div class="pp-border" style="border-color:' + th.gold + '"></div>' +
+      '<div class="pp-cover">' +
+      '<div class="pp-brand" style="color:' + th.gold + '">OUR MOONS</div><div class="pp-brand-rule" style="background:' + th.gold + '"></div>' +
+      '<div class="pp-sub" style="color:' + th.muted + '">A RELATIONSHIP MOON READING</div>' +
+      '<div class="pp-names" style="font-size:calc(' + nameSize.toFixed(1) + ' * var(--pt))">' + esc(names) + '</div>' +
+      '<div class="pp-moons">' + b.cols.map(function (c, i) {
+        return '<div class="pp-mcol" style="width:calc(' + (sizes[i] + 34) + ' * var(--pt))"><span style="width:calc(' + sizes[i] + ' * var(--pt))">' + moonSVG(c.m, idp + 'c' + i, th.earth, false) + '</span>' +
+          '<div class="pp-mlabel" style="color:' + th.gold + '">' + esc(c.label) + '</div><div class="pp-msub" style="color:' + th.muted + '">' + esc(c.sub).replace(/\n/g, '<br>') + '</div></div>';
+      }).join('') + '</div>' +
+      '<div class="pp-words">' + esc(first(o.words, 'Two moons. Then ours.')) + '</div>' +
+      '<div class="pp-sub" style="color:' + th.muted + '">' + esc(String(b.city).toUpperCase()) + '</div>' +
+      '<div class="pp-made" style="color:' + th.muted + '">Made for ' + esc(names) + '<span style="color:' + th.gold + '">OURMOONSCO.COM</span></div></div></div>';
+
+    var person = function (c, sec, name, i) {
+      var born = [c.m.date, c.m.place].filter(Boolean).join(', ');
+      var rows = [['Moon in', SIGNS[c.m.moonSign]], ['Sun in', SIGNS[c.m.sunSign]], ['Moon lit', c.m.pct + '%'], ['Born', born]].filter(function (r) { return r[1]; });
+      return '<div class="pp-person"><div class="pp-head">' + medal(c.m, idp + 'p' + i, th, 66) + '<div><div class="pp-pname">' + esc(name) + '</div><div class="pp-phase">' + esc(capFirst(c.m.name)) + '</div></div></div>' +
+        '<dl class="pp-facts">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>' +
+        '<p class="pp-p">' + esc(tidyReading(sec.p)) + '</p></div>';
+    };
+    var p2 = '<div class="pp-page pp-paper"><div class="pp-band" style="background:' + band + '"></div><div class="pp-in">' +
+      kick('I &nbsp;·&nbsp; YOUR MOONS') + '<div class="pp-title">Two moons, two hearts</div>' +
+      '<div class="pp-cols">' + person(b.cols[0], secs[0], b.n1, 0) + person(b.cols[2], secs[1], b.n2, 1) + '</div>' +
+      '<div class="pp-rule"></div>' +
+      kick(esc(secs[2].h.toUpperCase())) + '<p class="pp-p pp-wide">' + esc(tidyReading(secs[2].p)) + '</p>' +
+      kick(esc(secs[3].h.toUpperCase())) + '<p class="pp-p pp-wide">' + esc(tidyReading(secs[3].p)) + '</p>' +
+      '</div>' + foot(2) + '</div>';
+
+    var met = b.cols[1].m;
+    var p3 = '<div class="pp-page pp-paper"><div class="pp-band" style="background:' + band + '"></div><div class="pp-in">' +
+      kick('II &nbsp;·&nbsp; THE NIGHT YOU MET') + '<div class="pp-title">The night it began</div>' +
+      '<div class="pp-panel" style="background:' + th.bg + '">' + starsSVG(70, seedOf(names + 'n'), th.gold, function (x, y) { return Math.hypot(x - 306, y - 396) < 140; }) +
+      '<span class="pp-bigmoon">' + moonSVG(met, idp + 'n', th.earth, false) + '</span>' +
+      '<div class="pp-cap" style="color:' + th.gold + '">' + esc((capFirst(met.name) + '  ·  ' + met.pct + '% lit').toUpperCase()) + '</div>' +
+      '<div class="pp-capsub" style="color:' + th.muted + '">' + esc([met.date, met.place, SIGNS[met.moonSign] ? 'Moon in ' + SIGNS[met.moonSign] : ''].filter(Boolean).join('  ·  ')) + '</div></div>' +
+      '<p class="pp-p pp-wide pp-night">' + esc(tidyReading(secs[4].p)) + '</p>' +
+      '<div class="pp-close"><div class="pp-mini-rule"></div>' + kick(esc(secs[5].h.toUpperCase())) +
+      '<div class="pp-quote">' + esc(tidyReading(secs[5].p)) + '</div>' +
+      '<div class="pp-trio">' + b.cols.map(function (c, i) { return medal(c.m, idp + 't' + i, th, 24); }).join('') + '</div>' +
+      '<div class="pp-method">Calculated from the real sky: the phase and position of the Moon for each date, time and place you gave us.</div></div>' +
+      '</div>' + foot(3) + '</div>';
+    el.innerHTML = '<div class="pp-fan">' + cover + p2 + p3 + '</div>';
+  }
+  var pdfTimer = null, SAMPLE = { a: '1994-06-12', ta: '', pa: 'Adelaide, Australia', b: '1992-09-03', tb: '', pb: 'Toronto, Canada', c: '2019-11-22', t: '21:00', city: 'Montréal, Canada', n1: 'Amanda', n2: 'Josh', words: '' };
+  function updatePdfPreview(o, theme, mine) {
+    var el = $('pdf-preview'); if (!el) return;
+    clearTimeout(pdfTimer);
+    pdfTimer = setTimeout(function () {
+      renderReadingPages(el, mine ? o : SAMPLE, mine ? theme : 'midnight', 'rp');
+      var cap = $('pdf-caption');
+      if (cap) cap.textContent = mine
+        ? 'This is yours, ' + first(o.n1, 'you') + ' & ' + first(o.n2, 'him') + '. It updates as you change your details and colours.'
+        : 'Shown with an example couple. Create your moons above and this becomes yours.';
+    }, 250);
+  }
+
   function update() {
     var o = values(), b = build(o);
     renderPrint($('preview-print'), b, state.theme, o.words, state.revealed, 'pv');
@@ -262,6 +347,7 @@
     $('words-left').textContent = (40 - String(o.words || '').length) + ' characters left';
     $('theme-name').textContent = THEMES[state.theme].name;
     document.querySelectorAll('#swatches button').forEach(function (btn) { btn.setAttribute('aria-pressed', String(btn.dataset.theme === state.theme)); });
+    updatePdfPreview(o, state.theme, state.revealed);
     if (state.revealed) {
       $('preview-caption').hidden = false;
       $('preview-caption').textContent = 'Born under a ' + b.A.name + ' and a ' + b.B.name + '. Met under a ' + b.C.name + '.';
