@@ -70,5 +70,11 @@
       "maxDuration": 30,
       "includeFiles": "{lib/**,assets/js/**}"
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/for-him",
+      "destination": "/"
+    }
+  ]
 }

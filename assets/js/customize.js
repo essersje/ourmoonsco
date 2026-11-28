@@ -111,7 +111,7 @@
     if (current === 'review') {
       var s = sel, z = C.sizes[s.size], sub = C.subtotal(s), ship = C.shippingFor(sub), b = M.build(design.fields), secs = M.reading(design.fields, b);
       var rows = [
-        ['Your design', esc(M.first(design.fields.n1, 'You')) + ' &amp; ' + esc(M.first(design.fields.n2, 'Him')) + ' · ' + esc(C.themes[design.theme] || 'Midnight') + ' · “' + esc(M.first(design.fields.words, 'Two moons. Then ours.')) + '”', '/#create'],
+        ['Your design', esc(M.first(design.fields.n1, 'You')) + ' &amp; ' + esc(M.first(design.fields.n2, design.partner || 'Him')) + ' · ' + esc(C.themes[design.theme] || 'Midnight') + ' · “' + esc(M.first(design.fields.words, 'Two moons. Then ours.')) + '”', (design.page || '/') + '#create'],
         ['Format', C.formats[s.format].name, 'format'],
         ['Size', z.name + ', ' + z.cm + ' (' + z.inch + ')', 'size']
       ];
@@ -197,6 +197,9 @@
   }
 
   function init() {
+    // Send people back to the landing page they designed on.
+    var home = (design && design.page) || '/';
+    document.querySelectorAll('a[href="/#create"]').forEach(function (a) { a.href = home + '#create'; });
     if (!design || !design.fields || !design.fields.a) { $('no-design').hidden = false; $('funnel').hidden = true; return; }
     var q = new URLSearchParams(location.search).get('step');
     if (q && steps().indexOf(q) >= 0) current = q;

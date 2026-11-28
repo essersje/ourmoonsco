@@ -86,3 +86,13 @@ What gets sent:
 - Buying cancels any follow-ups still scheduled. Every follow-up has an unsubscribe link (`/api/unsubscribe`), including one-click unsubscribe in mail apps.
 
 The holiday cut-off date lives in `assets/js/config.js` (`holiday`), and the holiday upgrade price in `assets/js/catalog.js` (`papers.museum.holiday`).
+
+## Ad landing pages
+
+| Page | Audience |
+| --- | --- |
+| `/` (also `/for-him`) | Women buying for him (`index.html`, the source page) |
+| `/for-her` | Men buying for her |
+| `/for-us` | Gender-neutral: any couple, or a couple buying for their home |
+
+`for-her.html` and `for-us.html` are generated from `index.html`. After editing `index.html`, run `python3 scripts/landing-variants.py` to rebuild them; the script stops if a piece of copy it swaps has changed. Each page tells the moon creator who the gift is for (`data-partner`) and where to send people back to (`data-page`), so checkout, saved-design emails and "Edit" links return to the same page.

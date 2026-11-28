@@ -3,6 +3,10 @@
   'use strict';
   var cfg = window.OM_CONFIG || {};
   var TEX = '/assets/img/moon.webp';
+  // Which landing page this is: who the gift is for, and where to send people back to.
+  var body = (typeof document !== 'undefined' && document.body) || null;
+  var PARTNER = (body && body.dataset && body.dataset.partner) || 'Him';
+  var PAGE = (body && body.dataset && body.dataset.page) || '/';
 
   /* ---------- helpers ---------- */
   function $(id) { return document.getElementById(id); }
@@ -78,11 +82,11 @@
   function build(o) {
     var A = moon(o.a, o.ta, o.pa), B = moon(o.b, o.tb, o.pb), C = moon(o.c, o.t || '21:00', o.city);
     return {
-      A: A, B: B, C: C, n1: first(o.n1, 'You'), n2: first(o.n2, 'Him'), city: first(C.place, 'Where you met'),
+      A: A, B: B, C: C, n1: first(o.n1, 'You'), n2: first(o.n2, PARTNER), city: first(C.place, 'Where you met'),
       cols: [
         { m: A, w: '27%', label: first(o.n1, 'You'), sub: A.date + (A.place ? '\n' + A.place : '') },
         { m: C, w: '38%', label: 'The night we met', sub: C.date },
-        { m: B, w: '27%', label: first(o.n2, 'Him'), sub: B.date + (B.place ? '\n' + B.place : '') }
+        { m: B, w: '27%', label: first(o.n2, PARTNER), sub: B.date + (B.place ? '\n' + B.place : '') }
       ]
     };
   }
@@ -510,7 +514,7 @@
       renderReadingPages(el, mine ? o : SAMPLE, mine ? theme : 'midnight', 'rp');
       var cap = $('pdf-caption');
       if (cap) cap.textContent = mine
-        ? 'This is yours, ' + first(o.n1, 'you') + ' & ' + first(o.n2, 'him') + '. It updates as you change your details and colours.'
+        ? 'This is yours, ' + first(o.n1, 'you') + ' & ' + first(o.n2, PARTNER.toLowerCase()) + '. It updates as you change your details and colours.'
         : 'Shown with an example couple. Create your moons above and this becomes yours.';
     }, 250);
   }
@@ -568,12 +572,12 @@
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'Please check your email address.'; msg.className = 'small save-msg warn'; return; }
       btn.disabled = true; msg.textContent = 'Sending your moons…'; msg.className = 'small save-msg';
       var o = values();
-      fetch('/api/save-design', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, fields: o, theme: state.theme, consent: $('save-consent').checked, miles: usesMiles() }) })
+      fetch('/api/save-design', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, fields: o, theme: state.theme, consent: $('save-consent').checked, miles: usesMiles(), page: PAGE }) })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (res) {
           if (!res.ok) throw new Error(res.j && res.j.error);
           var prev = loadDesign() || {};
-          saveDesign({ fields: o, theme: state.theme, savedAt: Date.now(), lead: res.j.lead || prev.lead || null });
+          saveDesign({ fields: o, theme: state.theme, savedAt: Date.now(), lead: res.j.lead || prev.lead || null, partner: PARTNER, page: PAGE });
           msg.textContent = 'Sent. Check your inbox for your three moons.'; msg.className = 'small save-msg ok';
           form.querySelector('.save-row').hidden = true; form.querySelector('.save-consent').hidden = true;
           if (window.omTrack) window.omTrack('Lead', { content_name: 'Saved design' });
@@ -617,7 +621,7 @@
     initGallery(); initPrices(); initSave();
     var fromLink = designFromUrl(), saved = loadDesign();
     if (fromLink) {
-      saved = { fields: fromLink.fields, theme: fromLink.theme, savedAt: Date.now(), lead: fromLink.lead || (saved && saved.lead) || null };
+      saved = { fields: fromLink.fields, theme: fromLink.theme, savedAt: Date.now(), lead: fromLink.lead || (saved && saved.lead) || null, partner: PARTNER, page: PAGE };
       saveDesign(saved);
       try { history.replaceState(null, '', location.pathname + '#create'); } catch (e) {}
     }
@@ -642,7 +646,7 @@
       var o = values();
       if (!o.a || !o.b || !o.c) { $('reveal-error').hidden = false; $('reveal-error').scrollIntoView({ block: 'center' }); return; }
       var prev = loadDesign() || {};
-      saveDesign({ fields: o, theme: state.theme, savedAt: Date.now(), lead: prev.lead || null });
+      saveDesign({ fields: o, theme: state.theme, savedAt: Date.now(), lead: prev.lead || null, partner: PARTNER, page: PAGE });
       if (window.omTrack) window.omTrack('AddToCart', { content_name: 'Three Moons print' });
       window.location.href = '/customize';
     });

@@ -29,7 +29,8 @@ module.exports = async (req, res) => {
   const d = lead.encodeDesign(fields, theme);
   const image = `${origin}/api/preview?d=${d}&sig=${stripe.sign('preview:' + d)}`;
   const unsubUrl = (tok) => `${origin}/api/unsubscribe?l=${encodeURIComponent(tok)}`;
-  const linkWith = (tok) => `${origin}/?d=${lead.encodeDesign(fields, theme, tok)}#create`;
+  const page = ['/', '/for-her', '/for-us', '/for-him'].includes(b.page) ? b.page : '/';
+  const linkWith = (tok) => `${origin}${page === '/' ? '/' : page}?d=${lead.encodeDesign(fields, theme, tok)}#create`;
 
   try {
     const now = Date.now();
