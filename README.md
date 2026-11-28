@@ -38,15 +38,24 @@ Add **one** environment variable in Vercel → Project → Settings → Environm
 
 Nothing needs creating in Stripe: products and shipping are sent with each checkout. Each order's names, dates, cities, wording, colour, format, size, frame and paper are saved in the Stripe payment's metadata. Until the key is set, the checkout button asks people to email instead.
 
-## Gelato
+## Orders flow to Gelato automatically
 
-`scripts/gelato-sync.mjs` reads your Gelato catalog so every option maps to a real Gelato product:
+1. Stripe sends `checkout.session.completed` to `/api/stripe-webhook`.
+2. The webhook fetches the event back from Stripe (so it can't be forged), finds the matching Gelato product, and creates the Gelato order with the customer's shipping address.
+3. Gelato downloads the artwork from `/api/print-file`, which renders the print (200 DPI PNG, same moon maths and fonts as the site) and the reading card on demand. Links are signed, so nobody else can fetch a customer's file.
+4. The Gelato order id is saved on the Stripe payment (metadata `gelato_order_id`), so a retried event never creates a second order.
 
-```
-GELATO_API_KEY=... node scripts/gelato-sync.mjs
-```
+Vercel environment variables:
 
-Keep the API key out of the code: add it in Vercel as `GELATO_API_KEY` when automatic order sending is turned on.
+| Name | Value |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | your Stripe secret key |
+| `GELATO_API_KEY` | your Gelato API key |
+| `GELATO_ORDER_TYPE` | leave unset (or `draft`) so orders wait in Gelato for your approval; set to `order` to send straight to production |
+| `GELATO_CARD_PRODUCT_UID` | optional: force a specific Gelato card product for the reading card |
+| `SITE_URL` | optional, e.g. `https://ourmoonsco.vercel.app` |
+
+Check the product mapping any time at `/api/gelato-check?token=YOUR_ADMIN_TOKEN` (add `&attrs=1` for Gelato's raw attributes). `scripts/gelato-sync.mjs` saves the full catalog locally if you want to inspect it.
 
 ## Before launch
 
