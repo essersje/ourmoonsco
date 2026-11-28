@@ -130,14 +130,14 @@ module.exports = async (req, res) => {
 <div class="note">Ships in the same order as the print. Check in Gelato whether it adds shipping.</div><div class="uid">${esc(card.productUid)}</div></div>`;
   } else cardHtml = `<div class="opt"><div class="top"><h3>${esc(C.card.name)}</h3><span class="badge bad">No match</span></div><div class="note">No 5×7 card found. ${esc((card && card.error) || '')}</div></div>`;
 
-  const diag = cat ? Object.entries(cat.diag || {}).map(([k, d]) => `<details><summary>${esc(k)} · catalog “${esc(d.catalog || 'none')}” · ${d.count != null ? d.count + ' products in our sizes' : 'no products'}${d.error ? ' · ERROR' : ''}</summary>
-<pre>${esc(JSON.stringify({ error: d.error, firstTryError: d.firstTryError, bigPageError: d.bigPageError, sizeValuesFound: d.sizeValues, filtersSent: d.filters, sampleInOurSizes: d.sample, sampleAttributes: d.sampleAttributes, firstProductInCatalog: d.sampleWholeCatalog }, null, 2))}</pre>
+  const diag = cat ? Object.entries(cat.diag || {}).map(([k, d]) => `<details open><summary>${esc(k)} · catalog “${esc(d.catalog || 'none')}” · ${d.count != null ? d.count + ' products in our sizes' : 'no products'}${d.error ? ' · ERROR' : ''}</summary>
+<pre>${esc(JSON.stringify({ error: d.error, firstTryError: d.firstTryError, sizeValuesFound: d.sizeValues, filterAttempts: d.filterAttempts, sampleInOurSizes: d.sample, sampleAttributes: d.sampleAttributes, firstProductInCatalog: d.sampleWholeCatalog }, null, 2))}</pre>
 <pre>${esc(Object.entries(d.attributes || {}).map(([a, v]) => a + ': ' + v.join(', ')).join('\n'))}</pre></details>`).join('') : '';
   const html = `
 <div class="chips">${chip(!!process.env.STRIPE_SECRET_KEY, 'Stripe key ' + (process.env.STRIPE_SECRET_KEY ? 'set' : 'missing'))}${chip(!!process.env.GELATO_API_KEY, 'Gelato key ' + (process.env.GELATO_API_KEY ? 'set' : 'missing'))}${chip(true, live ? 'Orders go straight to production' : 'Orders arrive in Gelato as drafts', !live)}</div>
 <div class="tabs">${Object.entries(COUNTRIES).map(([c, n]) => `<a class="${c === country ? 'on' : ''}" href="?token=${encodeURIComponent(token)}&country=${c}">${n}</a>`).join('')}</div>
 ${fatal ? `<div class="opt" style="border-color:var(--bad)"><h3 style="color:var(--bad)">Couldn’t read the Gelato catalog</h3><div class="note">${esc(fatal)}</div></div>` : ''}
-${cat ? Object.entries(cat.diag || {}).filter(([, d]) => d.error || d.firstTryError || d.bigPageError).map(([k, d]) => `<div class="opt" style="border-color:var(--bad);margin-bottom:10px"><h3 style="color:var(--bad)">Gelato error · ${esc(k)} (catalog “${esc(d.catalog || 'none')}”)</h3><pre>${esc([d.error, d.firstTryError && 'First try: ' + d.firstTryError, d.bigPageError && 'Large page: ' + d.bigPageError].filter(Boolean).join('\n\n'))}</pre></div>`).join('') : ''}
+${cat ? Object.entries(cat.diag || {}).filter(([, d]) => d.error || d.firstTryError).map(([k, d]) => `<div class="opt" style="border-color:var(--bad);margin-bottom:10px"><h3 style="color:var(--bad)">Gelato error · ${esc(k)} (catalog “${esc(d.catalog || 'none')}”)</h3><pre>${esc([d.error, d.firstTryError && 'First try: ' + d.firstTryError].filter(Boolean).join('\n\n'))}</pre></div>`).join('') : ''}
 <div class="stats"><div class="stat"><b>${matched} / ${combos.length}</b><span>options matched to Gelato</span></div>
 <div class="stat"><b>${avg}</b><span>average margin, shipping to ${esc(COUNTRIES[country])}</span></div>
 <div class="stat"><b>${$(C.shipping / 100)}</b><span>shipping we charge under ${$(C.freeShippingThreshold / 100)}</span></div></div>
