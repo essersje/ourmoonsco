@@ -20,7 +20,7 @@
     },
     sizes: {
       s: { name: 'Small', cm: '30 × 40 cm', inch: '12 × 16 in', w: 30, h: 40, note: 'A bedside wall or shelf', gelato: '300x400-mm-12x16-inch' },
-      m: { name: 'Medium', cm: '40 × 50 cm', inch: '16 × 20 in', w: 40, h: 50, note: 'Our most popular size', gelato: '400x500-mm-16x20-inch' },
+      m: { name: 'Medium', cm: '40 × 50 cm', inch: '16 × 20 in', w: 40, h: 50, note: 'Our pick for most walls', gelato: '400x500-mm-16x20-inch' },
       l: { name: 'Large', cm: '50 × 70 cm', inch: '20 × 28 in', w: 50, h: 70, note: 'A statement piece above a bed or sofa', gelato: '500x700-mm-20x28-inch' }
     },
     frames: {
@@ -31,7 +31,9 @@
     },
     papers: {
       premium: { name: 'Premium matte', blurb: '200 gsm matte paper with rich, deep colour and no glare.', add: 0, gelato: '200-gsm-80lb-uncoated' },
-      museum: { name: 'Museum-quality matte', blurb: 'Archival 250 gsm fine art paper with a soft, velvety texture. Made to last generations.', add: { s: 1000, m: 1500, l: 2000 }, gelato: '250-gsm-100lb-uncoated-offwhite-archival' }
+      museum: { name: 'Museum-quality matte', blurb: 'Archival 250 gsm fine art paper with a soft, velvety texture. Made to last generations.', add: { s: 1000, m: 1500, l: 2000 },
+        // Holiday upgrade price (each still keeps a 50%+ margin). Remove or change `until` to end it.
+        holiday: { until: '2026-12-25T05:00:00Z', label: 'Holiday price', framed: { s: 500, m: 1000, l: 1500 }, poster: { s: 0, m: 0, l: 0 } }, gelato: '250-gsm-100lb-uncoated-offwhite-archival' }
     },
     depths: {
       slim: { name: 'Slim', blurb: 'About 2 cm deep, sits neatly against the wall.', add: 0, gelato: 'slim' },
@@ -54,11 +56,17 @@
     };
   };
   /* Upgrade price of a paper or depth option for a size (add is a number or { s, m, l }). */
-  C.addFor = function (opt, size) { var a = opt && opt.add; return typeof a === 'number' ? a : (a && a[size]) || 0; };
+  C.regularAdd = function (opt, size) { var a = opt && opt.add; return typeof a === 'number' ? a : (a && a[size]) || 0; };
+  C.holidayOn = function (opt, now) { var h = opt && opt.holiday; return !!(h && (now || Date.now()) < Date.parse(h.until)); };
+  C.addFor = function (opt, size, format, now) {
+    var h = opt && opt.holiday;
+    if (format && C.holidayOn(opt, now) && h[format] && h[format][size] != null) return h[format][size];
+    return C.regularAdd(opt, size);
+  };
   /* Price of the print alone, in cents. */
   C.printPrice = function (sel) {
     var s = C.normalise(sel);
-    return C.formats[s.format].sizes[s.size] + (s.paper ? C.addFor(C.papers[s.paper], s.size) : 0) + (s.depth ? C.addFor(C.depths[s.depth], s.size) : 0);
+    return C.formats[s.format].sizes[s.size] + (s.paper ? C.addFor(C.papers[s.paper], s.size, s.format) : 0) + (s.depth ? C.addFor(C.depths[s.depth], s.size, s.format) : 0);
   };
   C.subtotal = function (sel) { return C.printPrice(sel); };
   C.shippingFor = function (subtotal) { return subtotal >= C.freeShippingThreshold ? 0 : C.shipping; };

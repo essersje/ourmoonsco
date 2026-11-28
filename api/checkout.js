@@ -61,7 +61,9 @@ module.exports = async (req, res) => {
     name_1: clean(b.n1, 40), birth_date_1: b.a, birth_time_1: clean(b.ta, 5) || 'unknown', birth_city_1: clean(b.pa, 120),
     name_2: clean(b.n2, 40), birth_date_2: b.b, birth_time_2: clean(b.tb, 5) || 'unknown', birth_city_2: clean(b.pb, 120),
     met_date: b.c, met_time: clean(b.t, 5) || '21:00', met_city: clean(b.city, 120),
-    words: clean(b.words, 60), phases_preview: clean(b.phases, 200)
+    words: clean(b.words, 60), phases_preview: clean(b.phases, 200),
+    lead: /^[A-Za-z0-9~._-]{0,400}$/.test(b.lead || '') ? (b.lead || '') : '',
+    units: b.miles ? 'miles' : 'km'
   };
   const items = [{
     quantity: 1,

@@ -68,3 +68,21 @@ Also: replace the AI product photos with photos of the real print, and consider 
 ## Local preview
 
 Any static server works, for example `npx serve .` (the `/api` function only runs on Vercel or with `vercel dev`).
+
+## Email (Resend)
+
+Email turns on by itself once `RESEND_API_KEY` is set in Vercel. Until then the "Email me my moons" box stays hidden and orders still work.
+
+| Variable | What it does |
+| --- | --- |
+| `RESEND_API_KEY` | Resend API key. Needed for all email. |
+| `EMAIL_FROM` | Sender, e.g. `Our Moons <hello@ourmoonsco.com>` (the domain must be verified in Resend). |
+| `RESEND_AUDIENCE_ID` | Optional: adds people who opt in to a Resend audience, for future broadcasts. |
+| `BUSINESS_ADDRESS` | Postal address in every email footer (required for marketing email under CASL and CAN-SPAM). |
+
+What gets sent:
+- **Saved design** (`/api/save-design`): her design with a preview image (`/api/preview`) and a link that reopens it (`/?d=…`). If she ticks the box, two follow-ups are scheduled in Resend: the story of the night they met (next day) and a nudge (3 days later, or the day before the holiday cut-off).
+- **Order email** (from the webhook): order summary and her moon reading PDF.
+- Buying cancels any follow-ups still scheduled. Every follow-up has an unsubscribe link (`/api/unsubscribe`), including one-click unsubscribe in mail apps.
+
+The holiday cut-off date lives in `assets/js/config.js` (`holiday`), and the holiday upgrade price in `assets/js/catalog.js` (`papers.museum.holiday`).

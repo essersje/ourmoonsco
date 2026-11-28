@@ -53,6 +53,13 @@
   function radio(name, value, checked, inner, extraClass) {
     return '<label class="opt ' + (extraClass || '') + '"><input type="radio" name="' + name + '" value="' + value + '"' + (checked ? ' checked' : '') + '><span class="opt-body">' + inner + '</span></label>';
   }
+  // Upgrade price, showing the regular price struck through during a holiday offer.
+  function deal(o) { return C.addFor(o, sel.size, sel.format) < C.regularAdd(o, sel.size); }
+  function addLabel(o) {
+    var now = C.addFor(o, sel.size, sel.format), reg = C.regularAdd(o, sel.size);
+    if (!reg) return 'Included';
+    return (now < reg ? '<span class="strike">+' + C.money(reg) + '</span>' : '') + (now ? '+' + C.money(now) : 'Free');
+  }
   function priceFor(over) { var s = C.normalise(Object.assign({}, sel, over)); return C.printPrice(s); }
 
   function renderStep() {
@@ -67,7 +74,7 @@
       body = '<div class="opts">' + ['framed', 'poster', 'canvas'].map(function (k) {
         var f = C.formats[k];
         return radio('format', k, sel.format === k,
-          '<span class="opt-top"><strong>' + f.name + '</strong>' + (f.popular ? '<span class="badge">Most popular</span>' : '') + '</span>' +
+          '<span class="opt-top"><strong>' + f.name + '</strong>' + (f.popular ? '<span class="badge">Best for gifting</span>' : '') + '</span>' +
           '<span class="opt-blurb">' + f.blurb + '</span><span class="opt-price">From ' + C.money(C.fromPrice(k)) + '</span>');
       }).join('') + '</div>';
     }
@@ -90,14 +97,15 @@
       body = '<div class="opts">' + Object.keys(C.papers).map(function (k) {
         var p = C.papers[k];
         return radio('paper', k, sel.paper === k,
-          '<span class="opt-top"><strong>' + p.name + '</strong><span class="opt-price">' + (C.addFor(p, sel.size) ? '+' + C.money(C.addFor(p, sel.size)) : 'Included') + '</span></span><span class="opt-blurb">' + p.blurb + '</span>');
+          '<span class="opt-top"><strong>' + p.name + '</strong><span class="opt-price">' + addLabel(p) + '</span></span><span class="opt-blurb">' + p.blurb + '</span>' +
+          (deal(p) ? '<span class="badge holiday">' + p.holiday.label + '</span>' : ''));
       }).join('') + '</div>';
     }
     if (current === 'depth') {
       body = '<div class="opts">' + Object.keys(C.depths).map(function (k) {
         var d = C.depths[k];
         return radio('depth', k, sel.depth === k,
-          '<span class="opt-top"><strong>' + d.name + '</strong><span class="opt-price">' + (C.addFor(d, sel.size) ? '+' + C.money(C.addFor(d, sel.size)) : 'Included') + '</span></span><span class="opt-blurb">' + d.blurb + '</span>');
+          '<span class="opt-top"><strong>' + d.name + '</strong><span class="opt-price">' + addLabel(d) + '</span></span><span class="opt-blurb">' + d.blurb + '</span>');
       }).join('') + '</div>';
     }
     if (current === 'review') {
@@ -111,7 +119,8 @@
       if (s.paper) rows.push(['Paper', C.papers[s.paper].name, 'paper']);
       if (s.depth) rows.push(['Depth', C.depths[s.depth].name, 'depth']);
       rows.push(['Moon reading', 'Designed PDF, included free', '']);
-      body = '<dl class="review">' + rows.map(function (r) {
+      var hol = window.OMHoliday ? window.OMHoliday.html('note') : '';
+      body = (hol ? '<p class="holiday-note">' + hol + '</p>' : '') + '<dl class="review">' + rows.map(function (r) {
         var link = !r[2] ? '' : r[2].charAt(0) === '/' ? '<a href="' + r[2] + '">Edit</a>' : '<button type="button" class="linkbtn" data-goto="' + r[2] + '">Edit</button>';
         return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd><dd class="edit">' + link + '</dd></div>';
       }).join('') + '</dl>' +
@@ -120,9 +129,9 @@
         '<div><span>Moon reading (PDF)</span><span>Free</span></div>' +
         '<div><span>Shipping</span><span>' + (ship ? C.money(ship) : 'Free') + '</span></div>' +
         '<div class="grand"><span>Total (USD)</span><span>' + C.money(sub + ship) + '</span></div>' +
-        (ship ? '<p class="nudge">Add ' + C.money(C.freeShippingThreshold - sub) + ' more for free worldwide shipping.</p>' : '<p class="nudge ok">You get free worldwide shipping.</p>') +
+        (ship ? '<p class="nudge">Framed prints always ship free.' + (s.format !== 'framed' ? ' <button type="button" class="linkbtn" data-switch="framed">Switch to framed (' + C.money(C.printPrice(Object.assign({}, s, { format: 'framed', frame: null, paper: null, depth: null }))) + ')</button>' : '') + '</p>' : '<p class="nudge ok">You get free worldwide shipping.</p>') +
         '<p class="small">Taxes and import duties, if any, are shown at checkout or charged by your country on delivery.</p></div>' +
-        '<p class="small">Made to order in 2–3 business days, then delivered in 7–10 business days. Because it’s personalised, please check every name, date and city. <a href="/returns">Returns &amp; refunds</a></p>' +
+        '<p class="small">Made to order in 2–3 business days, then delivered in 7–10 business days. Please check every name, date and city: if you spot a typo after ordering, you have 12 hours to fix it, free. If anything arrives damaged or with a mistake on our side, we reprint it free. <a href="/returns">Returns &amp; refunds</a></p>' +
         '<div class="card-preview" aria-label="Your moon reading"><div class="eyebrow">Included free: your moon reading</div>' +
         secs.slice(0, 2).map(function (s) { return '<div class="sec-h">' + esc(s.h) + '</div><p>' + esc(s.p) + '</p>'; }).join('') +
         '<p class="fade">…plus how your moons meet, your Sun and Moon, the night it began and what your moons ask of you. ' + C.reading.blurb + '</p></div>';
@@ -168,7 +177,8 @@
     var payload = Object.assign({}, sel, {
       theme: design.theme, words: M.first(f.words, 'Two moons. Then ours.'),
       n1: b.n1, n2: b.n2, a: f.a, ta: f.ta, pa: f.pa, b: f.b, tb: f.tb, pb: f.pb, c: f.c, t: f.t, city: f.city,
-      phases: [b.A.name, b.C.name, b.B.name].join(' | ')
+      phases: [b.A.name, b.C.name, b.B.name].join(' | '),
+      lead: design.lead || '', miles: M.usesMiles ? M.usesMiles() : false
     });
     if (window.omTrack) window.omTrack('InitiateCheckout', { value: (C.subtotal(sel) / 100), currency: 'USD' });
     fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
@@ -186,7 +196,11 @@
     if (q && steps().indexOf(q) >= 0) current = q;
     history.replaceState({ step: current }, '', '/customize?step=' + current);
     $('step-body').addEventListener('change', onChange);
-    $('step-body').addEventListener('click', function (e) { var g = e.target.getAttribute && e.target.getAttribute('data-goto'); if (g) go(g); });
+    $('step-body').addEventListener('click', function (e) {
+      var g = e.target.getAttribute && e.target.getAttribute('data-goto'); if (g) go(g);
+      var sw = e.target.getAttribute && e.target.getAttribute('data-switch');
+      if (sw) { sel.format = sw; sel = C.normalise(sel); saveSel(); go('frame'); }
+    });
     $('next').addEventListener('click', function () { var l = steps(); go(l[l.indexOf(current) + 1]); });
     $('back').addEventListener('click', function () { var l = steps(); go(l[Math.max(0, l.indexOf(current) - 1)]); });
     $('checkout').addEventListener('click', checkout);

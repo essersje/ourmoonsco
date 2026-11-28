@@ -57,6 +57,18 @@
     "api/admin.js": {
       "maxDuration": 60,
       "includeFiles": "{lib/**,assets/js/**}"
+    },
+    "api/save-design.js": {
+      "maxDuration": 30,
+      "includeFiles": "{lib/**,assets/js/**}"
+    },
+    "api/preview.js": {
+      "maxDuration": 60,
+      "includeFiles": "{lib/**,assets/js/**}"
+    },
+    "api/unsubscribe.js": {
+      "maxDuration": 30,
+      "includeFiles": "{lib/**,assets/js/**}"
     }
   }
 }

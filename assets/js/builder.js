@@ -13,7 +13,7 @@
   /* ---------- cities: name, region, IANA time zone, latitude ---------- */
   var IDX = null;
   function cities() {
-    if (!IDX && window.OM_CITIES) IDX = window.OM_CITIES.map(function (r) { return { n: norm(r[0]), r: norm(r[1]), name: r[0], region: r[1], tz: r[2], lat: r[3] }; });
+    if (!IDX && window.OM_CITIES) IDX = window.OM_CITIES.map(function (r) { return { n: norm(r[0]), r: norm(r[1]), name: r[0], region: r[1], tz: r[2], lat: r[3], lng: r[4] }; });
     return IDX;
   }
   function findCity(q) {
@@ -71,7 +71,8 @@
       d: path, name: name, idx: idx, south: south, pct: Math.round(k * 100),
       date: new Date(Date.UTC(y, mo - 1, d)).toLocaleDateString('en-CA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }),
       place: c ? c.name : String(place || '').split(',')[0].trim(),
-      moonSign: Math.floor(moonLon / 30) % 12, sunSign: Math.floor(sunLon / 30) % 12, cusp: cusp
+      moonSign: Math.floor(moonLon / 30) % 12, sunSign: Math.floor(sunLon / 30) % 12, cusp: cusp,
+      lat: c ? c.lat : null, lng: c && c.lng != null ? c.lng : null, tz: c ? c.tz : null, iso: y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0')
     };
   }
   function build(o) {
@@ -85,6 +86,32 @@
       ]
     };
   }
+
+  /* ---------- their numbers: how far apart they were born, and how many full moons before they met ---------- */
+  var SYNODIC = 29.530588853;
+  function stats(b, miles) {
+    var out = {};
+    var A = b.A, B = b.B, C = b.C;
+    if (A.lat != null && A.lng != null && B.lat != null && B.lng != null) {
+      var r = Math.PI / 180, dLat = (B.lat - A.lat) * r, dLng = (B.lng - A.lng) * r;
+      var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(A.lat * r) * Math.cos(B.lat * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      out.km = Math.round(6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h)));
+      out.dist = miles ? Math.round(out.km * 0.621371) : out.km;
+      out.unit = miles ? 'miles' : 'km';
+      out.same = out.km < 40;
+    }
+    var day = function (iso) { var p = String(iso || '').split('-').map(Number); return p[0] ? Date.UTC(p[0], p[1] - 1, p[2]) : NaN; };
+    var later = Math.max(day(A.iso), day(B.iso)), met = day(C.iso);
+    if (!isNaN(later) && !isNaN(met) && met > later) out.moons = Math.floor((met - later) / 864e5 / SYNODIC);
+    return out;
+  }
+  function statsLine(st) {
+    var parts = [];
+    if (st.km != null) parts.push(st.same ? 'Born in the same city' : 'Born ' + st.dist.toLocaleString('en-US') + ' ' + st.unit + ' apart');
+    if (st.moons) parts.push(st.moons.toLocaleString('en-US') + ' full moons before you met');
+    return parts;
+  }
+  function usesMiles() { try { var l = (navigator.languages && navigator.languages[0]) || navigator.language || ''; return /-(US|GB|LR|MM)\b/i.test(l); } catch (e) { return false; } }
 
   /* ---------- rendering ---------- */
   var THEMES = {
@@ -286,6 +313,7 @@
       '<div class="pp-brand" style="color:' + th.gold + '">OUR MOONS</div><div class="pp-brand-rule" style="background:' + th.gold + '"></div>' +
       '<div class="pp-sub" style="color:' + th.muted + '">A RELATIONSHIP MOON READING</div>' +
       '<div class="pp-names" style="font-size:calc(' + nameSize.toFixed(1) + ' * var(--pt))">' + esc(names) + '</div>' +
+      '<div class="pp-stats" style="color:' + th.gold + '">' + esc(statsLine(stats(b, usesMiles())).join('  ·  ').toUpperCase()) + '</div>' +
       '<div class="pp-moons">' + b.cols.map(function (c, i) {
         return '<div class="pp-mcol" style="width:calc(' + (sizes[i] + 34) + ' * var(--pt))"><span style="width:calc(' + sizes[i] + ' * var(--pt))">' + moonSVG(c.m, idp + 'c' + i, th.earth, false) + '</span>' +
           '<div class="pp-mlabel" style="color:' + th.gold + '">' + esc(c.label) + '</div><div class="pp-msub" style="color:' + th.muted + '">' + esc(c.sub).replace(/\n/g, '<br>') + '</div></div>';
@@ -351,9 +379,57 @@
     if (state.revealed) {
       $('preview-caption').hidden = false;
       $('preview-caption').textContent = 'Born under a ' + b.A.name + ' and a ' + b.B.name + '. Met under a ' + b.C.name + '.';
+      paintStats(b);
       var secs = reading(o, b);
       $('reading-body').innerHTML = secs.map(function (s) { return '<div class="sec"><div class="sec-h">' + esc(s.h) + '</div><p>' + esc(s.p) + '</p></div>'; }).join('');
     }
+  }
+
+  function paintStats(b) {
+    var el = $('our-numbers'); if (!el) return;
+    var st = stats(b, usesMiles()), items = [];
+    if (st.km != null) items.push(st.same ? ['Same city', 'where you were both born'] : [st.dist.toLocaleString('en-US') + ' ' + st.unit, 'between where you were born']);
+    if (st.moons) items.push([st.moons.toLocaleString('en-US') + ' full moons', 'before you met']);
+    items.push(['One night', b.C.place ? 'in ' + b.C.place : 'that changed everything']);
+    el.innerHTML = items.map(function (x) { return '<div><strong>' + esc(x[0]) + '</strong><span>' + esc(x[1]) + '</span></div>'; }).join('');
+    el.hidden = false;
+    var places = [b.A.place, b.B.place, b.C.place].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+    var sky = $('sky-note');
+    if (sky) { sky.textContent = places.length ? 'Calculated from the real sky over ' + (places.length > 1 ? places.slice(0, -1).join(', ') + ' and ' + places[places.length - 1] : places[0]) + ', each in its own time zone.' : ''; sky.hidden = !places.length; }
+  }
+
+  /* ---------- "email me my moons": save the design and get a link back to it ---------- */
+  function b64url(str) { return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function unb64url(str) { str = String(str).replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; return decodeURIComponent(escape(atob(str))); }
+  function designFromUrl() {
+    try {
+      var d = new URLSearchParams(location.search).get('d'); if (!d) return null;
+      var j = JSON.parse(unb64url(d)); if (!j || !j.f) return null;
+      var f = {}; FIELDS.forEach(function (k) { if (j.f[k] != null) f[k] = String(j.f[k]).slice(0, 60); });
+      return { fields: f, theme: THEMES[j.t] ? j.t : 'midnight', lead: j.l || null };
+    } catch (e) { return null; }
+  }
+  function initSave() {
+    var form = $('save-form'); if (!form) return;
+    fetch('/api/save-design').then(function (r) { return r.json(); }).then(function (j) { if (j && j.enabled) $('save-box').hidden = false; }).catch(function () {});
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = $('save-email').value.trim(), btn = $('save-btn'), msg = $('save-msg');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'Please check your email address.'; msg.className = 'small save-msg warn'; return; }
+      btn.disabled = true; msg.textContent = 'Sending your moons…'; msg.className = 'small save-msg';
+      var o = values();
+      fetch('/api/save-design', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, fields: o, theme: state.theme, consent: $('save-consent').checked, miles: usesMiles() }) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error(res.j && res.j.error);
+          var prev = loadDesign() || {};
+          saveDesign({ fields: o, theme: state.theme, savedAt: Date.now(), lead: res.j.lead || prev.lead || null });
+          msg.textContent = 'Sent. Check your inbox for your three moons.'; msg.className = 'small save-msg ok';
+          form.querySelector('.save-row').hidden = true; form.querySelector('.save-consent').hidden = true;
+          if (window.omTrack) window.omTrack('Lead', { content_name: 'Saved design' });
+        })
+        .catch(function () { btn.disabled = false; msg.textContent = "Sorry, we couldn't send that. Please try again."; msg.className = 'small save-msg warn'; });
+    });
   }
 
   function initPrices() {
@@ -388,8 +464,13 @@
       stars(sky, Math.round(area / 6500), w, h, 5, 0.6, 1.1, 0.3); stars(sky, Math.round(area / 45000), w, h, 53, 1.1, 1.7, 0.6);
     }
     var skyTimer; window.addEventListener('resize', function () { clearTimeout(skyTimer); skyTimer = setTimeout(paintSky, 200); });
-    initGallery(); initPrices();
-    var saved = loadDesign();
+    initGallery(); initPrices(); initSave();
+    var fromLink = designFromUrl(), saved = loadDesign();
+    if (fromLink) {
+      saved = { fields: fromLink.fields, theme: fromLink.theme, savedAt: Date.now(), lead: fromLink.lead || (saved && saved.lead) || null };
+      saveDesign(saved);
+      try { history.replaceState(null, '', location.pathname + '#create'); } catch (e) {}
+    }
     if (saved && saved.fields) {
       FIELDS.forEach(function (f) { if ($(f) && saved.fields[f] != null) $(f).value = saved.fields[f]; });
       if (THEMES[saved.theme]) state.theme = saved.theme;
@@ -410,15 +491,17 @@
     $('continue').addEventListener('click', function () {
       var o = values();
       if (!o.a || !o.b || !o.c) { $('reveal-error').hidden = false; $('reveal-error').scrollIntoView({ block: 'center' }); return; }
-      saveDesign({ fields: o, theme: state.theme, savedAt: Date.now() });
+      var prev = loadDesign() || {};
+      saveDesign({ fields: o, theme: state.theme, savedAt: Date.now(), lead: prev.lead || null });
       if (window.omTrack) window.omTrack('AddToCart', { content_name: 'Three Moons print' });
       window.location.href = '/customize';
     });
     if (saved && saved.fields && location.hash === '#create') $('reveal').click();
+    if (fromLink) setTimeout(function () { var c = $('create'); if (c) c.scrollIntoView({ block: 'start' }); }, 50);
     update(); paintSky();
   }
 
-  window.OMMoons = { build: build, renderPrint: renderPrint, reading: reading, THEMES: THEMES, esc: esc, first: first, DESIGN_KEY: DESIGN_KEY, loadDesign: loadDesign, saveDesign: saveDesign };
+  window.OMMoons = { build: build, stats: stats, usesMiles: usesMiles, statsLine: statsLine, renderPrint: renderPrint, reading: reading, THEMES: THEMES, esc: esc, first: first, DESIGN_KEY: DESIGN_KEY, loadDesign: loadDesign, saveDesign: saveDesign };
 
   function start() {
     if (window.Astronomy && window.OM_CITIES) init();

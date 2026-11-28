@@ -97,3 +97,48 @@
     document.querySelectorAll('[data-email]').forEach(function (n) { n.textContent = cfg.email; if (n.tagName === 'A') n.href = 'mailto:' + cfg.email; });
   });
 })();
+
+/* ---------- holiday deadline messages (dates in config.js) ---------- */
+(function () {
+  'use strict';
+  var h = (window.OM_CONFIG || {}).holiday;
+  function parse(d) { var p = String(d || '').split('-').map(Number); return p[0] ? new Date(p[0], p[1] - 1, p[2], 23, 59, 59) : null; }
+  function state(now) {
+    if (!h) return null;
+    now = now || new Date();
+    var cut = parse(h.cutoff), day = parse(h.day);
+    if (!cut || !day || now > day) return null;
+    var label = cut.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    var shortLabel = cut.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    if (now <= cut) {
+      var days = Math.ceil((cut - now) / 864e5);
+      return { phase: 'before', name: h.name, label: label, shortLabel: shortLabel, days: days };
+    }
+    return { phase: 'after', name: h.name };
+  }
+  var T = {
+    bar: function (s) {
+      if (s.phase === 'before') return '<strong>Order by ' + s.label + '</strong> for ' + s.name + ' delivery' + (s.days <= 1 ? ' · Last day' : ' · ' + s.days + ' days left');
+      return 'Too late for ' + s.name + ' delivery? <strong>Your moon reading PDF arrives the moment you order.</strong> Give it on the day, the print follows.';
+    },
+    note: function (s) {
+      if (s.phase === 'before') return '<strong>Order by ' + s.label + ' for ' + s.name + '.</strong> Prints take 2–3 business days to make and 7–10 business days to arrive in most countries.';
+      return '<strong>Giving it for ' + s.name + '?</strong> Your moon reading PDF is ready the moment you order. Print the cover, wrap it, and tell them the print is on its way.';
+    },
+    short: function (s) { return s.phase === 'before' ? 'Order by ' + s.shortLabel + ' for ' + s.name + '.' : 'For ' + s.name + ': your reading PDF arrives instantly.'; },
+    faq: function (s) {
+      return s.phase === 'before' ? 'Order by ' + s.label + ' for delivery before ' + s.name + ' in most countries. Prints take 2–3 business days to make and 7–10 business days to arrive.'
+        : 'Delivery before ' + s.name + ' can no longer be guaranteed: prints take 2–3 business days to make and 7–10 business days to arrive.';
+    }
+  };
+  window.OMHoliday = { state: state, html: function (kind) { var s = state(); return s ? T[kind](s) : ''; } };
+  function fill() {
+    var s = state(); if (!s) return;
+    var bar = document.querySelector('.topbar');
+    if (bar) { bar.innerHTML = T.bar(s); bar.classList.add('holiday'); }
+    document.querySelectorAll('[data-holiday-note]').forEach(function (el) { el.innerHTML = T.note(s); el.hidden = false; });
+    document.querySelectorAll('[data-holiday-short]').forEach(function (el) { el.textContent = T.short(s); });
+    document.querySelectorAll('[data-holiday-faq]').forEach(function (el) { el.textContent = T.faq(s); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill); else fill();
+})();

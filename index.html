@@ -38,10 +38,10 @@
 <section class="hero" aria-labelledby="hero-title"><div class="wrap">
 <div class="hero-copy">
 <div class="eyebrow">The night we met gift</div>
-<h1 id="hero-title">Two moons.<br><em>Then yours.</em></h1>
-<p class="lead">The moon the night you were born. The moon the night he was born. And between them, the moon the night you found each other. Three skies, one story, kept for good.</p>
-<div><a class="btn" href="#create">Create your Three Moons print →</a></div>
-<div class="small">See your moons free. Order only when you love it.</div>
+<h1 id="hero-title">The universe kept a record of <em>the night you met.</em></h1>
+<p class="lead">The moon the night you were born. The moon the night he was born. And between them, the moon the night you found each other, calculated from the real sky over each city. Three skies, one story, kept for good.</p>
+<div><a class="btn" href="#create">See your three moons free →</a></div>
+<div class="small">Takes a minute. Order only when you love it. <span data-holiday-short></span></div>
 </div>
 <div class="hero-media">
 <div class="gallery-main" id="gallery"><img data-slide="0" src="/assets/img/sideboard.jpg" alt="A framed three-moon print in an oak frame on a sideboard with candles and dried flowers"  width="928" height="1152"><div class="gallery-print" data-slide="1" hidden><div class="frame" style="max-width:340px"><div class="print" id="hero-print"></div></div></div><img data-slide="2" src="/assets/img/closeup.jpg" alt="Close-up of a framed moon print with gold foil detail" hidden loading="lazy" width="928" height="1152"><img data-slide="3" src="/assets/img/bedroom.jpg" alt="A framed moon print hanging above a bed with linen bedding" hidden loading="lazy" width="928" height="1152"><img data-slide="4" src="/assets/img/hands.jpg" alt="Hands holding a framed moon print among gift wrap and gold ribbon" hidden loading="lazy" width="928" height="1152"><img data-slide="5" src="/assets/img/unwrap.jpg" alt="She watches him open a framed moon print on the sofa" hidden loading="lazy" width="928" height="1152"></div>
@@ -90,12 +90,29 @@
 <button type="button" data-theme="dusk" aria-label="Dusk" style="background:#3B2F4A"></button>
 </div></div>
 <button type="button" class="btn gold" id="continue" style="align-self:flex-start">Choose size &amp; frame →</button>
-<p class="small" style="color:var(--on-dark-2);margin:0">Next: framed, poster or canvas, in three sizes. Framed prints <span data-from="framed"></span>. Free worldwide shipping over $99.</p>
+<p class="small" style="color:var(--on-dark-2);margin:0">Next: framed, poster or canvas, in three sizes. Every framed print ships free, worldwide.</p>
+<p class="holiday-note" data-holiday-note hidden></p>
+<ul class="mini-promise">
+<li>Free reprint if it arrives damaged or with a mistake on our side</li>
+<li>12 hours after ordering to fix a typo, free</li>
+<li>Your moon reading PDF, free and ready the moment you order</li>
+</ul>
+<div class="save-box" id="save-box" hidden>
+<div class="save-title">Not ready to order yet?</div>
+<p class="small">We'll email you your three moons and a link back to this exact design.</p>
+<form id="save-form" novalidate>
+<div class="save-row"><label class="sr-only" for="save-email">Your email</label><input id="save-email" type="email" autocomplete="email" placeholder="Your email" required><button type="submit" class="btn" id="save-btn">Email me my moons</button></div>
+<label class="save-consent"><input type="checkbox" id="save-consent"> Also send me gift ideas and shipping deadlines from Our Moons. Unsubscribe anytime.</label>
+<p class="small save-msg" id="save-msg" aria-live="polite"></p>
+</form>
+</div>
 </div>
 </div>
 <div class="preview-col">
 <div class="frame"><div class="print" id="preview-print" aria-label="Preview of your print"></div></div>
 <p class="preview-caption" id="preview-caption" aria-live="polite" hidden></p>
+<div class="our-numbers" id="our-numbers" hidden></div>
+<p class="sky-note" id="sky-note" hidden></p>
 </div>
 </div>
 <section class="reading" id="reading" hidden aria-labelledby="reading-title">
@@ -140,8 +157,12 @@
 <img class="photo" src="/assets/img/unwrap.jpg" alt="She watches him open a framed moon print on the sofa" loading="lazy" style="aspect-ratio:4/5" width="928" height="1152">
 <div class="copy">
 <h2 class="h2" id="gift-title">The gift that makes him go quiet</h2>
-<p class="lead">He'll look at the moon on the left, then the one on the right. Then the one in the middle. Then he'll look at you.</p>
-<p class="lead">Made for anniversaries, Valentine's Day, engagements and weddings, and for every wall you'll share.</p>
+<ol class="moment">
+<li><strong>He unwraps it and sees his name.</strong> Next to yours, in gold.</li>
+<li><strong>He reads the dates. Then the cities.</strong> His birthday. Yours. The night you met.</li>
+<li><strong>He goes quiet.</strong> Because he knows exactly which night that was, and he can see the moon that was in the sky.</li>
+</ol>
+<p class="lead">Then you hand him the reading, and you both find out why it worked.</p>
 <div><a class="btn" href="#create">Create your print →</a></div>
 </div></div></section>
 <section class="section dark on-dark" aria-labelledby="classic-title"><div class="wrap split" style="align-items:flex-start">
@@ -171,9 +192,31 @@
 <div><div class="n">2</div><h3>Add the night you met</h3><p>The date and the city, then your names and a line of your own words.</p></div>
 <div><div class="n">3</div><h3>See it before you order</h3><p>Check every moon and every word. Order only when it feels right.</p></div>
 </div></div></section>
+<section class="section tint" aria-labelledby="promise-title"><div class="wrap" style="display:flex;flex-direction:column;gap:40px">
+<h2 class="h2 center" id="promise-title">Our promise to you</h2>
+<div class="promise">
+<div><h3>The real sky, not a template</h3><p>Every moon is calculated for its exact date and city, in that city's own time zone and hemisphere. If the moon was a thin crescent over Adelaide that night, that's what you'll see.</p></div>
+<div><h3>A free reprint if anything's wrong</h3><p>If your print arrives damaged, faulty or with a mistake on our side, we'll reprint it free or refund you. Just send us a photo.</p></div>
+<div><h3>12 hours to fix a typo</h3><p>Spotted a wrong date or a misspelled name after ordering? Email us within 12 hours and we'll fix it before it's printed, at no cost.</p></div>
+</div>
+</div></section>
+<section class="section" aria-labelledby="occasions-title"><div class="wrap" style="display:flex;flex-direction:column;gap:40px">
+<div class="center" style="display:flex;flex-direction:column;gap:12px;align-items:center"><h2 class="h2" id="occasions-title">For the moments that matter</h2><p class="lead" style="max-width:640px">Every couple has a night they come back to. This is how you keep it.</p></div>
+<div class="occasions">
+<a href="#create"><h3>Anniversaries</h3><p>Years later, the night you met is still at the centre of everything.</p></a>
+<a href="#create"><h3>Engagements</h3><p>Before you plan the wedding, mark the night it all started.</p></a>
+<a href="#create"><h3>Weddings</h3><p>A gift for the couple that's about them, not the registry.</p></a>
+<a href="#create"><h3>Valentine's Day</h3><p>Flowers fade by Friday. Your three moons stay on the wall.</p></a>
+<a href="#create"><h3>Long distance</h3><p>Born on different continents, under different skies. Then one night, the same moon.</p></a>
+<a href="#create"><h3>Christmas</h3><p>The one gift under the tree that's only about the two of you.</p></a>
+</div>
+</div></section>
 <section class="section tint" id="faq" aria-labelledby="faq-title"><div class="wrap">
 <h2 class="h2 center" id="faq-title" style="margin-bottom:32px">Questions</h2>
-<div class="faq"><details><summary>What if we don't know what time we were born?</summary><p>The date is enough. The moon changes slowly through the day, so your print will look right either way. If the Moon changed sign on your birthday, your reading will tell you, and adding a birth time makes it exact.</p></details>
+<div class="faq"><details><summary>He's not into astrology. Will he still love it?</summary><p>Yes. The print is pure astronomy: the real moon over each city on each night, the same way an observatory would calculate it. The moon reading is a bonus you can read together, or not.</p></details>
+<details><summary>Will it look as good as the preview?</summary><p>The preview is drawn from the same design and the same moon calculations we print from. We print on heavyweight matte or museum-quality archival paper, in solid wood frames or gallery-wrapped canvas. If anything arrives damaged or wrong, we reprint it free.</p></details>
+<details><summary>Will it arrive in time for Christmas?</summary><p><span data-holiday-faq>Prints take 2–3 business days to make and 7–10 business days to arrive.</span> And if you're cutting it close, your moon reading PDF is ready the moment you order, so you'll have something beautiful to give on the day.</p></details>
+<details><summary>What if we don't know what time we were born?</summary><p>The date is enough. The moon changes slowly through the day, so your print will look right either way. If the Moon changed sign on your birthday, your reading will tell you, and adding a birth time makes it exact.</p></details>
 <details><summary>What if we're not sure of the exact night we met?</summary><p>Pick the date closest to the story you tell. Many couples choose their first date or the night they first spoke instead.</p></details>
 <details><summary>We were born in different countries. Does that work?</summary><p>Beautifully. Each moon is calculated in its own city's time zone and hemisphere, so your print can hold three different skies.</p></details>
 <details><summary>What if one of us was born under a new moon?</summary><p>A new moon still appears on your print as a softly glowing moon, the way it looks lit by earthshine, so every night keeps its place.</p></details>

@@ -8,6 +8,9 @@
 //   GELATO_API_KEY      your Gelato API key
 //   GELATO_ORDER_TYPE   "draft" (default: orders wait in Gelato for you to approve) or "order" (send straight to production)
 //   SITE_URL            optional, e.g. https://ourmoonsco.vercel.app
+const email = require('../lib/email.js');
+const emails = require('../lib/emails.js');
+const lead = require('../lib/lead.js');
 const stripe = require('../lib/stripe.js');
 const gelato = require('../lib/gelato.js');
 const { orderFromSession } = require('../lib/order.js');
@@ -74,6 +77,16 @@ module.exports = async (req, res) => {
       },
       metadata: [{ key: 'stripe_session', value: session.id }]
     });
+
+    // She bought: cancel any saved-design follow-up emails, and send the order email with her moon reading.
+    const mail = [];
+    const parsedLead = lead.parseToken(session.metadata.lead);
+    if (parsedLead && email.enabled()) mail.push(...parsedLead.ids.map((id) => email.cancel(id).catch(() => null)));
+    if (email.enabled() && cust.email) {
+      const m = emails.order({ order, readingUrl, origin });
+      mail.push(email.send({ to: cust.email, ...m }).catch((e) => console.error('order email', e.message)));
+    }
+    await Promise.all(mail);
 
     if (pi) await stripe.post('payment_intents/' + pi.id, { metadata: { gelato_order_id: gelatoOrder.id || 'created', gelato_product: print.productUid, reading_pdf: readingUrl } });
     return res.status(200).json({ gelato: gelatoOrder.id, product: print.productUid, reading: readingUrl });
