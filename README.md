@@ -25,8 +25,13 @@ Each moon uses [Astronomy Engine](https://github.com/cosinekitty/astronomy), whi
 
 Until these are set, the Checkout button asks people to email instead.
 
-1. In Stripe, create products and prices for: Poster, Framed poster, Canvas, and the Moon reading card.
-2. Create two shipping rates: a standard rate (for orders under $99) and a $0 free rate.
+1. Create the products, prices and shipping rates in one go (test key first, then live):
+   ```
+   STRIPE_SECRET_KEY=sk_test_... node scripts/setup-stripe.mjs \
+     --currency usd --poster 45 --framed 95 --canvas 109 --card 12 --shipping 9.95
+   ```
+   It prints the environment variables for step 3.
+2. (The script also creates a $0 shipping rate used automatically for orders of $99 or more.)
 3. In Vercel → Project → Settings → Environment Variables, add:
    - `STRIPE_SECRET_KEY`
    - `STRIPE_PRICE_POSTER`, `STRIPE_PRICE_FRAMED`, `STRIPE_PRICE_CANVAS`, `STRIPE_PRICE_CARD`
