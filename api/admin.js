@@ -1,5 +1,6 @@
 // PRIVATE admin dashboard: Gelato product mapping, cost of goods and margins, and diagnostics.
 // /api/admin?token=...&country=US   Never linked from the site; the token's hash is below.
+const stripe = require('../lib/stripe.js');
 const crypto = require('crypto');
 const C = require('../assets/js/catalog.js');
 const gelato = require('../lib/gelato.js');
@@ -122,6 +123,7 @@ ${!isNaN(pct) && pct < 0.5 ? `<div class="note" style="color:var(--warn)">Price 
   const section = (format, title) => `<h2>${title}</h2><div class="grid">${rows.filter((x) => x.sel.format === format).map(optCard).join('')}</div>`;
   const sectionsHtml = rows.length ? section('framed', 'Framed prints') + section('poster', 'Posters') + section('canvas', 'Canvas') : '';
   const avg = margins.length ? Math.round(margins.reduce((a, b) => a + b, 0) / margins.length * 100) + '%' : '—';
+  const stripeCheck = await stripe.check().catch((e) => ({ works: false, error: e.message }));
   const chip = (ok, text, warn) => `<span class="chip ${ok ? (warn ? 'warn' : 'ok') : 'bad'}">${esc(text)}</span>`;
   const live = process.env.GELATO_ORDER_TYPE === 'order';
 
@@ -130,7 +132,7 @@ ${!isNaN(pct) && pct < 0.5 ? `<div class="note" style="color:var(--warn)">Price 
 <pre>${esc(JSON.stringify({ error: d.error, firstTryError: d.firstTryError, sizeValuesFound: d.sizeValues, filterAttempts: d.filterAttempts, sampleInOurSizes: d.sample, sampleAttributes: d.sampleAttributes, firstProductInCatalog: d.sampleWholeCatalog }, null, 2))}</pre>
 <pre>${esc(Object.entries(d.attributes || {}).map(([a, v]) => a + ': ' + v.join(', ')).join('\n'))}</pre></details>`).join('') : '';
   const html = `
-<div class="chips">${chip(!!process.env.STRIPE_SECRET_KEY, 'Stripe key ' + (process.env.STRIPE_SECRET_KEY ? 'set' : 'missing'))}${chip(!!process.env.GELATO_API_KEY, 'Gelato key ' + (process.env.GELATO_API_KEY ? 'set' : 'missing'))}${chip(true, live ? 'Orders go straight to production' : 'Orders arrive in Gelato as drafts', !live)}</div>
+<div class="chips">${chip(stripeCheck.works, stripeCheck.works ? 'Stripe checkout ready (' + stripeCheck.type + ')' : 'Stripe: ' + (stripeCheck.error || 'not working'))}${chip(!!process.env.GELATO_API_KEY, 'Gelato key ' + (process.env.GELATO_API_KEY ? 'set' : 'missing'))}${chip(true, live ? 'Orders go straight to production' : 'Orders arrive in Gelato as drafts', !live)}</div>
 <div class="tabs">${Object.entries(COUNTRIES).map(([c, n]) => `<a class="${c === country ? 'on' : ''}" href="?token=${encodeURIComponent(token)}&country=${c}">${n}</a>`).join('')}</div>
 ${fatal ? `<div class="opt" style="border-color:var(--bad)"><h3 style="color:var(--bad)">Couldn’t read the Gelato catalog</h3><div class="note">${esc(fatal)}</div></div>` : ''}
 ${cat ? Object.entries(cat.diag || {}).filter(([, d]) => d.error || d.firstTryError).map(([k, d]) => `<div class="opt" style="border-color:var(--bad);margin-bottom:10px"><h3 style="color:var(--bad)">Gelato error · ${esc(k)} (catalog “${esc(d.catalog || 'none')}”)</h3><pre>${esc([d.error, d.firstTryError && 'First try: ' + d.firstTryError].filter(Boolean).join('\n\n'))}</pre></div>`).join('') : ''}

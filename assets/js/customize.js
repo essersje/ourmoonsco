@@ -183,10 +183,16 @@
     if (window.omTrack) window.omTrack('InitiateCheckout', { value: (C.subtotal(sel) / 100), currency: 'USD' });
     fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (res) { if (res.ok && res.j.url) { window.location.href = res.j.url; return; } throw new Error(res.j && res.j.error); })
-      .catch(function () {
+      .then(function (res) {
+        if (res.ok && res.j.url) { window.location.href = res.j.url; return; }
+        var e = new Error((res.j && res.j.error) || 'Checkout is unavailable right now.'); e.detail = res.j && res.j.detail; throw e;
+      })
+      .catch(function (e) {
         btn.disabled = false;
-        status.innerHTML = "Online checkout isn't open just yet. Email us at <a href=\"mailto:" + esc(cfg.email) + '">' + esc(cfg.email) + '</a> and we’ll take your order personally.';
+        var msg = e && e.message && !/fetch|network|JSON/i.test(e.message) ? e.message : 'We couldn’t reach checkout.';
+        status.innerHTML = esc(msg) + ' Please try again, or email us at <a href="mailto:' + esc(cfg.email) + '">' + esc(cfg.email) + '</a> and we’ll take your order personally.' +
+          (e && e.detail ? '<br><span class="small" style="opacity:.7">Details: ' + esc(e.detail) + '</span>' : '');
+        if (window.console) console.error('checkout failed', e && e.message, e && e.detail);
       });
   }
 

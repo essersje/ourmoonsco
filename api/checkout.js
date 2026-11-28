@@ -10,43 +10,32 @@ const C = require('../assets/js/catalog.js');
 // Every country Stripe Checkout can ship to (from the Stripe API's AllowedCountry list).
 const COUNTRIES = ["AC", "AD", "AE", "AF", "AG", "AI", "AL", "AM", "AO", "AQ", "AR", "AT", "AU", "AW", "AX", "AZ", "BA", "BB", "BD", "BE", "BF", "BG", "BH", "BI", "BJ", "BL", "BM", "BN", "BO", "BQ", "BR", "BS", "BT", "BV", "BW", "BY", "BZ", "CA", "CD", "CF", "CG", "CH", "CI", "CK", "CL", "CM", "CN", "CO", "CR", "CV", "CW", "CY", "CZ", "DE", "DJ", "DK", "DM", "DO", "DZ", "EC", "EE", "EG", "EH", "ER", "ES", "ET", "FI", "FJ", "FK", "FO", "FR", "GA", "GB", "GD", "GE", "GF", "GG", "GH", "GI", "GL", "GM", "GN", "GP", "GQ", "GR", "GS", "GT", "GU", "GW", "GY", "HK", "HN", "HR", "HT", "HU", "ID", "IE", "IL", "IM", "IN", "IO", "IQ", "IS", "IT", "JE", "JM", "JO", "JP", "KE", "KG", "KH", "KI", "KM", "KN", "KR", "KW", "KY", "KZ", "LA", "LB", "LC", "LI", "LK", "LR", "LS", "LT", "LU", "LV", "LY", "MA", "MC", "MD", "ME", "MF", "MG", "MK", "ML", "MM", "MN", "MO", "MQ", "MR", "MS", "MT", "MU", "MV", "MW", "MX", "MY", "MZ", "NA", "NC", "NE", "NG", "NI", "NL", "NO", "NP", "NR", "NU", "NZ", "OM", "PA", "PE", "PF", "PG", "PH", "PK", "PL", "PM", "PN", "PR", "PS", "PT", "PY", "QA", "RE", "RO", "RS", "RU", "RW", "SA", "SB", "SC", "SD", "SE", "SG", "SH", "SI", "SJ", "SK", "SL", "SM", "SN", "SO", "SR", "SS", "ST", "SV", "SX", "SZ", "TA", "TC", "TD", "TF", "TG", "TH", "TJ", "TK", "TL", "TM", "TN", "TO", "TR", "TT", "TV", "TW", "TZ", "UA", "UG", "US", "UY", "UZ", "VA", "VC", "VE", "VG", "VN", "VU", "WF", "WS", "XK", "YE", "YT", "ZA", "ZM", "ZW", "ZZ"];
 
-const STRIPE = 'https://api.stripe.com/v1/';
+const stripe = require('../lib/stripe.js');
 
-function form(obj, prefix, out) {
-  out = out || [];
-  for (const [k, v] of Object.entries(obj)) {
-    if (v === undefined || v === null) continue;
-    const key = prefix ? `${prefix}[${k}]` : k;
-    if (typeof v === 'object') form(v, key, out);
-    else out.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(v)));
-  }
-  return out.join('&');
-}
-async function stripe(path, key, body) {
-  const r = await fetch(STRIPE + path, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': '2024-06-20' },
-    body: form(body)
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error((j.error && j.error.message) || 'Stripe error');
-  return j;
-}
+// How the Stripe page looks: our name, colours and icon instead of the account's defaults.
+const BRANDING = {
+  display_name: 'Our Moons', background_color: '#F7F2EA', button_color: '#141B2D', border_style: 'rounded'
+};
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
 const isTime = (v) => !v || /^\d{2}:\d{2}$/.test(v);
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'Method not allowed' }); }
+  // GET /api/checkout: a quick health check of the Stripe set-up (never shows the key).
+  if (req.method === 'GET') {
+    const c = await stripe.check();
+    return res.status(200).json({ checkout: c.works ? 'ready' : 'not working', key: c.type, key_preview: c.masked, live: c.live, had_extra_spaces: c.hadSpaces || undefined, problem: c.error });
+  }
+  if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ error: 'Method not allowed' }); }
   let b = req.body;
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   if (!b || typeof b !== 'object') return res.status(400).json({ error: 'Invalid request' });
   if (!C.formats[b.format] || !C.sizes[b.size] || !C.themes[b.theme] || !isDate(b.a) || !isDate(b.b) || !isDate(b.c) || !isTime(b.ta) || !isTime(b.tb) || !isTime(b.t)) {
     return res.status(400).json({ error: 'Please check your dates and choices.' });
   }
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) return res.status(503).json({ error: 'Checkout is not configured yet.' });
+  const info = stripe.keyInfo();
+  if (!info.ok) return res.status(503).json({ error: 'Checkout is not set up yet.', detail: info.set ? 'The Stripe key in Vercel is not a secret key.' : 'STRIPE_SECRET_KEY is missing in Vercel.' });
 
   // Re-price on the server from the catalog; never trust prices sent by the browser.
   const sel = C.normalise({ format: b.format, size: b.size, frame: b.frame, paper: b.paper, depth: b.depth });
@@ -76,7 +65,7 @@ module.exports = async (req, res) => {
   try {
     const proto = req.headers['x-forwarded-proto'] || 'https';
     const origin = process.env.SITE_URL || (proto + '://' + req.headers.host);
-    const session = await stripe('checkout/sessions', key, {
+    const params = {
       mode: 'payment',
       line_items: items,
       shipping_address_collection: { allowed_countries: COUNTRIES },
@@ -88,13 +77,23 @@ module.exports = async (req, res) => {
       billing_address_collection: 'auto',
       custom_text: { submit: { message: 'Made to order in 2–3 business days, delivered in 7–10 business days. Personalised items can’t be returned for a change of mind.' } },
       metadata: personalisation,
-      payment_intent_data: { metadata: personalisation },
+      payment_intent_data: { metadata: personalisation, statement_descriptor_suffix: 'OUR MOONS' },
       success_url: origin + '/thank-you?session_id={CHECKOUT_SESSION_ID}',
       cancel_url: origin + '/customize?step=review'
-    });
+    };
+    let session;
+    try {
+      session = await stripe.post('checkout/sessions', Object.assign({ branding_settings: BRANDING }, params));
+    } catch (e) {
+      // Older API versions or accounts may not accept some extras: retry with just the essentials.
+      if (e.status !== 400 || !/branding_settings|statement_descriptor/.test((e.param || '') + ' ' + e.message)) throw e;
+      console.warn('checkout: retrying without extras:', e.message);
+      delete params.payment_intent_data.statement_descriptor_suffix;
+      session = await stripe.post('checkout/sessions', params);
+    }
     return res.status(200).json({ url: session.url });
   } catch (e) {
     console.error('checkout error', e && e.message);
-    return res.status(502).json({ error: 'Checkout is unavailable right now.' });
+    return res.status(502).json({ error: 'Checkout is unavailable right now.', detail: e && e.message });
   }
 };
