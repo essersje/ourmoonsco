@@ -95,6 +95,11 @@ module.exports = async (req, res) => {
   // ---------- page ----------
   const matched = rows.filter((x) => x.r && x.r.productUid).length;
   const margins = [];
+  // Lowest whole-dollar print price giving at least 50% margin, given costs (product + Gelato shipping).
+  const need50 = (cogs) => {
+    for (let p = 1; p < 2000; p++) { const r = p + C.shippingFor(p * 100) / 100; if ((r - cogs - (r * 0.029 + 0.3)) / r >= 0.5) return p; }
+    return NaN;
+  };
   const optCard = (x) => {
     const name = C.describe(x.sel).replace(/ \(\d+ × \d+ in\)/, '').replace(' paper', '');
     if (!x.r || !x.r.productUid) return `<div class="opt"><div class="top"><h3>${esc(name)}</h3><span class="badge bad">No match</span></div><div class="note">No Gelato product found in this size. See diagnostics below.</div></div>`;
@@ -103,7 +108,7 @@ module.exports = async (req, res) => {
     const gship = x.quote && x.quote.cheapest ? x.quote.cheapest.price : NaN;
     const cogs = product + gship, fee = revenue * 0.029 + 0.3, margin = revenue - cogs - fee, pct = margin / revenue;
     if (!isNaN(margin)) margins.push(pct);
-    const cls = isNaN(margin) ? 'low' : margin < 0 ? 'neg' : pct < 0.35 ? 'low' : '';
+    const cls = isNaN(margin) ? 'low' : margin < 0 ? 'neg' : pct < 0.5 ? 'low' : '';
     const badge = x.r.warn ? `<span class="badge warn">Check</span>` : `<span class="badge ok">Matched</span>`;
     const delivery = x.quote && x.quote.cheapest ? `${esc(x.quote.cheapest.name || 'Standard')}: ${x.quote.cheapest.min}–${x.quote.cheapest.max} days${x.quote.fulfillmentCountry ? ', made in ' + esc(x.quote.fulfillmentCountry) : ''}` : (x.quote && x.quote.error ? 'Shipping quote error: ' + esc(x.quote.error).slice(0, 140) : x.skipped ? 'Not priced (ran out of time, reload)' : 'No shipping quote');
     return `<div class="opt"><div class="top"><h3>${esc(name)}</h3>${badge}</div>
@@ -112,6 +117,7 @@ module.exports = async (req, res) => {
 <tr><td>Gelato product</td><td>${$(product)}</td></tr><tr><td>Gelato shipping</td><td>${$(gship)}</td></tr>
 <tr><td>Stripe fee (est.)</td><td>${$(fee)}</td></tr><tr class="total"><td>Total cost</td><td>${$(cogs + fee)}</td></tr></table>
 <div class="margin ${cls}"><span>Margin</span><span>${$(margin)} · ${isNaN(pct) ? '—' : Math.round(pct * 100) + '%'}</span></div>
+${!isNaN(pct) && pct < 0.5 ? `<div class="note" style="color:var(--warn)">Price for 50% margin: ${$(need50(cogs))}</div>` : ''}
 <div class="note">${delivery}</div>${x.r.warn ? `<div class="note" style="color:var(--warn)">${esc(x.r.warn)}</div>` : ''}
 <div class="uid">${esc(x.r.productUid)}</div></div>`;
   };
@@ -141,7 +147,7 @@ ${cat ? Object.entries(cat.diag || {}).filter(([, d]) => d.error || d.firstTryEr
 <div class="stats"><div class="stat"><b>${matched} / ${combos.length}</b><span>options matched to Gelato</span></div>
 <div class="stat"><b>${avg}</b><span>average margin, shipping to ${esc(COUNTRIES[country])}</span></div>
 <div class="stat"><b>${$(C.shipping / 100)}</b><span>shipping we charge under ${$(C.freeShippingThreshold / 100)}</span></div></div>
-<p class="note">Cost of goods = Gelato product + Gelato’s cheapest shipping to ${esc(COUNTRIES[country])} + estimated Stripe fee (2.9% + $0.30; add about 1.5% for international cards). Taxes and import duties are not included. Margins under 35% are highlighted.</p>
+<p class="note">Cost of goods = Gelato product + Gelato’s cheapest shipping to ${esc(COUNTRIES[country])} + estimated Stripe fee (2.9% + $0.30; add about 1.5% for international cards). Taxes and import duties are not included. Margins under 50% are highlighted, with the price you would need to reach 50%.</p>
 ${sectionsHtml}
 <h2>Add-on</h2><div class="grid">${cardHtml}</div>
 <h2>Diagnostics</h2>${diag || '<p class="note">No catalog data.</p>'}

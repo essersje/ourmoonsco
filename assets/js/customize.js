@@ -91,14 +91,14 @@
       body = '<div class="opts">' + Object.keys(C.papers).map(function (k) {
         var p = C.papers[k];
         return radio('paper', k, sel.paper === k,
-          '<span class="opt-top"><strong>' + p.name + '</strong><span class="opt-price">' + (p.add ? '+' + C.money(p.add) : 'Included') + '</span></span><span class="opt-blurb">' + p.blurb + '</span>');
+          '<span class="opt-top"><strong>' + p.name + '</strong><span class="opt-price">' + (C.addFor(p, sel.size) ? '+' + C.money(C.addFor(p, sel.size)) : 'Included') + '</span></span><span class="opt-blurb">' + p.blurb + '</span>');
       }).join('') + '</div>';
     }
     if (current === 'depth') {
       body = '<div class="opts">' + Object.keys(C.depths).map(function (k) {
         var d = C.depths[k];
         return radio('depth', k, sel.depth === k,
-          '<span class="opt-top"><strong>' + d.name + '</strong><span class="opt-price">' + (d.add ? '+' + C.money(d.add) : 'Included') + '</span></span><span class="opt-blurb">' + d.blurb + '</span>');
+          '<span class="opt-top"><strong>' + d.name + '</strong><span class="opt-price">' + (C.addFor(d, sel.size) ? '+' + C.money(C.addFor(d, sel.size)) : 'Included') + '</span></span><span class="opt-blurb">' + d.blurb + '</span>');
       }).join('') + '</div>';
     }
     if (current === 'extras') {
