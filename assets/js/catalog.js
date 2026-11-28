@@ -39,7 +39,7 @@
       slim: { name: 'Slim', blurb: 'About 2 cm deep, sits neatly against the wall.', add: 0, gelato: 'slim' },
       thick: { name: 'Thick', blurb: '4 cm deep, a bold gallery edge.', add: { s: 1500, m: 1500, l: 3500 }, gelato: 'thick' }
     },
-    reading: { name: 'Your moon reading (PDF)', blurb: 'A beautifully designed PDF of your full relationship moon reading, ready to print or give. Included free, and yours to download the moment you order.' },
+    reading: { name: 'Your moon reading (PDF)', blurb: 'A beautifully designed PDF of your full relationship moon reading, ready to print or give. Our gift to you with every print, ready the moment you order.' },
     themes: { midnight: 'Midnight', ivory: 'Ivory', dusk: 'Dusk' }
   };
 

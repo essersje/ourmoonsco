@@ -118,7 +118,7 @@
       if (s.frame) rows.push(['Frame', C.frames[s.frame].name, 'frame']);
       if (s.paper) rows.push(['Paper', C.papers[s.paper].name, 'paper']);
       if (s.depth) rows.push(['Depth', C.depths[s.depth].name, 'depth']);
-      rows.push(['Moon reading', 'Designed PDF, included free', '']);
+      rows.push(['Moon reading', 'Designed PDF, our gift to you', '']);
       var hol = window.OMHoliday ? window.OMHoliday.html('note') : '';
       body = (hol ? '<p class="holiday-note">' + hol + '</p>' : '') + '<dl class="review">' + rows.map(function (r) {
         var link = !r[2] ? '' : r[2].charAt(0) === '/' ? '<a href="' + r[2] + '">Edit</a>' : '<button type="button" class="linkbtn" data-goto="' + r[2] + '">Edit</button>';
@@ -126,13 +126,13 @@
       }).join('') + '</dl>' +
         '<div class="totals">' +
         '<div><span>Print</span><span>' + C.money(C.printPrice(s)) + '</span></div>' +
-        '<div><span>Moon reading (PDF)</span><span>Free</span></div>' +
+        '<div><span>Moon reading (PDF)</span><span>Our gift</span></div>' +
         '<div><span>Shipping</span><span>' + (ship ? C.money(ship) : 'Free') + '</span></div>' +
         '<div class="grand"><span>Total (USD)</span><span>' + C.money(sub + ship) + '</span></div>' +
         (ship ? '<p class="nudge">Framed prints always ship free.' + (s.format !== 'framed' ? ' <button type="button" class="linkbtn" data-switch="framed">Switch to framed (' + C.money(C.printPrice(Object.assign({}, s, { format: 'framed', frame: null, paper: null, depth: null }))) + ')</button>' : '') + '</p>' : '<p class="nudge ok">You get free worldwide shipping.</p>') +
         '<p class="small">Taxes and import duties, if any, are shown at checkout or charged by your country on delivery.</p></div>' +
         '<p class="small">Made to order in 2–3 business days, then delivered in 7–10 business days. Please check every name, date and city: if you spot a typo after ordering, you have 12 hours to fix it, free. If anything arrives damaged or with a mistake on our side, we reprint it free. <a href="/returns">Returns &amp; refunds</a></p>' +
-        '<div class="card-preview" aria-label="Your moon reading"><div class="eyebrow">Included free: your moon reading</div>' +
+        '<div class="card-preview" aria-label="Your moon reading"><div class="eyebrow">A gift from us: your moon reading</div>' +
         secs.slice(0, 2).map(function (s) { return '<div class="sec-h">' + esc(s.h) + '</div><p>' + esc(s.p) + '</p>'; }).join('') +
         '<p class="fade">…plus how your moons meet, your Sun and Moon, the night it began and what your moons ask of you. ' + C.reading.blurb + '</p></div>';
     }
