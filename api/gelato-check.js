@@ -24,7 +24,7 @@ module.exports = async (req, res) => {
     if (url.searchParams.get('attrs')) {
       for (const [k, d] of Object.entries(cat.details)) {
         log(`\n${k} attributes:`);
-        for (const at of d.productAttributes || []) log(`  ${at.productAttributeUid}: ${(at.values || []).map((v) => v.productAttributeValueUid).join(', ')}`);
+        for (const at of gelato.attrList(d)) log(`  ${at.uid}: ${at.values.join(', ')}`);
       }
     }
     log('\nOption → Gelato product');
