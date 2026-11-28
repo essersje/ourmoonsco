@@ -37,7 +37,7 @@
     mock.style.setProperty('--frame-edge', frame ? frame.edge : 'transparent');
     var z = C.sizes[sel.size];
     mock.style.aspectRatio = z.w + ' / ' + z.h;
-    M.renderPrint(print, M.build(design.fields), design.theme, design.fields.words, true, 'cz');
+    M.renderPrint(print, M.build(design.fields), design.theme, design.fields.words, true, 'cz', z.h / z.w);
     // room view: wall represents 260 cm across
     var room = $('room-print');
     room.style.width = (z.w / 260 * 100) + '%';

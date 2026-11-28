@@ -128,20 +128,177 @@
       '<image href="' + TEX + '" x="4" y="4" width="92" height="92" opacity="' + earth + '" transform="' + rot + '"/>' +
       '<g mask="url(#' + id + 'm)"><image href="' + TEX + '" x="4" y="4" width="92" height="92" transform="' + rot + '"/></g></svg>';
   }
-  function renderPrint(el, data, theme, words, revealed, idp) {
+  function renderPrint(el, data, theme, words, revealed, idp, ratio) {
     var th = THEMES[theme] || THEMES.midnight;
     var frame = el.closest('.frame');
     if (frame) frame.style.background = th.frame;
-    el.style.background = th.bg; el.style.borderColor = th.border; el.style.color = th.gold;
-    el.innerHTML =
-      '<div class="names" style="color:' + th.gold + '">' + esc(data.n1) + ' &amp; ' + esc(data.n2) + '</div>' +
-      '<div class="moons">' + data.cols.map(function (c, i) {
-        return '<div class="moon-col" style="width:' + c.w + '">' + moonSVG(c.m, idp + i, th.earth, !revealed) +
-          '<div class="label" style="color:' + th.gold + '">' + esc(c.label) + '</div>' +
-          '<div class="sub" style="color:' + th.muted + '">' + esc(c.sub).replace(/\n/g, '<br>') + '</div></div>';
-      }).join('') + '</div>' +
-      '<div class="line" style="color:' + th.text + '">' + esc(first(words, 'Two moons. Then ours.')) + '</div>' +
-      '<div class="place" style="color:' + th.muted + '">' + esc(data.city) + '</div>';
+    var r = ratio || 1.25, W = 1000, H = Math.round(W * r);
+    el.classList.add('print-svg');
+    el.style.background = (PRINT_THEMES[theme] || PRINT_THEMES.midnight).bg; el.style.borderColor = th.border;
+    el.innerHTML = printSVG(data, { width: W, height: H, theme: theme, words: words, revealed: revealed, idp: idp, miles: usesMiles() });
+  }
+
+  /* ---------- the print, as one SVG: the same drawing on the website, in emails and in the print file ---------- */
+  var PRINT_THEMES = {
+    midnight: { bg: '#121A2C', glow: '#22304F', star: '#F3EBDD', gold: '#D9BE86', text: '#F3EBDD', muted: '#B9B2A3', earth: 0.16, line: '#D9BE86', dark: true },
+    ivory: { bg: '#F4ECDF', shadow: '#6F6858', glow: '#FBF7EF', star: '#7A5B24', gold: '#7A5B24', text: '#141B2D', muted: '#5B6070', earth: 0.22, line: '#7A5B24', dark: false },
+    dusk: { bg: '#36294A', glow: '#4B3B63', star: '#F3EBDD', gold: '#E2C9A0', text: '#F3EBDD', muted: '#CFC3D6', earth: 0.18, line: '#E2C9A0', dark: true }
+  };
+  function seeded(str) {
+    var h = 2166136261;
+    String(str).split('').forEach(function (c) { h = Math.imul(h ^ c.charCodeAt(0), 16777619); });
+    return function () { h += 0x6D2B79F5; var t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  // Rough width estimate (em per character) so long names and words shrink to fit, identically everywhere.
+  function fitSize(text, size, maxW, emPerChar) { return Math.min(size, maxW / Math.max(1, String(text).length * emPerChar)); }
+  function coord(v, pos, neg) { return v == null ? '' : Math.abs(v).toFixed(1) + '° ' + (v >= 0 ? pos : neg); }
+  /* opts: { width, height, theme, words, inset, tex, idp, revealed, miles, serif, sans } → SVG string */
+  function printSVG(data, opts) {
+    var W = opts.width, H = opts.height, th = PRINT_THEMES[opts.theme] || PRINT_THEMES.midnight;
+    var idp = opts.idp || 'p', tex = opts.tex || TEX, revealed = opts.revealed !== false;
+    var SERIF = opts.serif || 'Cormorant Garamond', SANS = opts.sans || 'Jost';
+    var inset = opts.inset || 0.08, side = W * inset, cw = W - 2 * side, u = cw / 100, k = W / 1000;
+    var rnd = seeded([data.n1, data.n2, data.A.iso, data.B.iso, data.C.iso].join('|'));
+    var out = [], fg = [], boxes = [];
+    var text = function (x, y, str, size, o) {
+      o = o || {};
+      var em = o.em || (o.serif ? 0.46 : 0.56) + (o.spacing || 0), tw = String(str).length * em * size, pad = size * 0.35;
+      var x0 = (o.anchor === 'start' ? x : x - tw / 2) - pad;
+      boxes.push([x0, y - size * 1.05 - pad * 0.5, x0 + tw + 2 * pad, y + size * 0.35 + pad * 0.5]);
+      fg.push('<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + (o.anchor || 'middle') + '" font-family="' + (o.serif ? SERIF : SANS) + '"' +
+        (o.italic ? ' font-style="italic"' : '') + ' font-weight="' + (o.weight || (o.serif ? 500 : 400)) + '" font-size="' + size.toFixed(2) + '"' +
+        (o.spacing ? ' letter-spacing="' + (size * o.spacing).toFixed(2) + '"' : '') + ' fill="' + (o.color || th.text) + '"' + (o.opacity ? ' fill-opacity="' + o.opacity + '"' : '') + '>' + esc(str) + '</text>');
+    };
+
+    /* sky: deep gradient, a faint band of the Milky Way, stars, and a soft vignette */
+    out.push('<defs>' +
+      '<radialGradient id="' + idp + 'sky" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="' + th.glow + '"/><stop offset="1" stop-color="' + th.bg + '"/></radialGradient>' +
+      '<radialGradient id="' + idp + 'band" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="' + th.star + '" stop-opacity="' + (th.dark ? 0.09 : 0.06) + '"/><stop offset="0.55" stop-color="' + th.star + '" stop-opacity="' + (th.dark ? 0.035 : 0.025) + '"/><stop offset="1" stop-color="' + th.star + '" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="' + idp + 'vig" cx="50%" cy="45%" r="75%"><stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="' + (th.dark ? 0.35 : 0.05) + '"/></radialGradient>' +
+      '<radialGradient id="' + idp + 'halo" cx="50%" cy="50%" r="50%"><stop offset="0.68" stop-color="' + th.gold + '" stop-opacity="' + (th.dark ? 0.12 : 0.08) + '"/><stop offset="1" stop-color="' + th.gold + '" stop-opacity="0"/></radialGradient>' +
+      '</defs>');
+    out.push('<rect width="' + W + '" height="' + H + '" fill="url(#' + idp + 'sky)"/>');
+    var bandAngle = -28 + rnd() * 10;
+    out.push('<ellipse cx="' + (W * 0.5) + '" cy="' + (H * 0.47) + '" rx="' + (W * 0.95) + '" ry="' + (H * 0.13) + '" fill="url(#' + idp + 'band)" transform="rotate(' + bandAngle.toFixed(1) + ' ' + (W * 0.5) + ' ' + (H * 0.47) + ')"/>');
+    var drawSky = function () {
+    var clear = function (px, py, m) { for (var q = 0; q < boxes.length; q++) { var bx = boxes[q]; if (px > bx[0] - m && px < bx[2] + m && py > bx[1] - m && py < bx[3] + m) return false; } return true; };
+    var nStars = Math.round(320 * (H / W) / 1.25), stars = '';
+    var ca = Math.cos(bandAngle * Math.PI / 180), sa = Math.sin(bandAngle * Math.PI / 180);
+    for (var i = 0; i < nStars; i++) {
+      var sx, sy;
+      if (i % 3 === 0) { // gather a third of the stars along the Milky Way
+        var along = (rnd() - 0.5) * W * 1.8, across = (rnd() + rnd() + rnd() - 1.5) * H * 0.07;
+        sx = W * 0.5 + along * ca - across * sa; sy = H * 0.47 + along * sa + across * ca;
+      } else { sx = rnd() * W; sy = rnd() * H; }
+      var r = (0.5 + Math.pow(rnd(), 3) * 1.9) * k * 1.15, op = (0.25 + rnd() * 0.6) * (th.dark ? 1 : 0.55);
+      if (sx < 0 || sy < 0 || sx > W || sy > H || !clear(sx, sy, 0)) continue;
+      stars += '<circle cx="' + sx.toFixed(1) + '" cy="' + sy.toFixed(1) + '" r="' + r.toFixed(2) + '" fill-opacity="' + op.toFixed(2) + '"/>';
+    }
+    out.push('<g fill="' + th.star + '">' + stars + '</g>');
+    // a few brighter stars with a soft four-point sparkle
+    var sparkles = '';
+    for (var j = 0, tries = 0; j < 9 && tries < 60; tries++) {
+      var bx = side * 0.6 + rnd() * (W - side * 1.2), by = side * 0.6 + rnd() * (H - side * 1.2), L = (5 + rnd() * 7) * k, w = 0.9 * k;
+      if (!clear(bx, by, L * 1.5) || moonsAt.some(function (c) { return Math.hypot(bx - c[0], by - c[1]) < c[2] * 0.62; })) continue;
+      j++;
+      sparkles += '<g transform="translate(' + bx.toFixed(1) + ' ' + by.toFixed(1) + ')" fill-opacity="' + (0.5 + rnd() * 0.4).toFixed(2) + '"><path d="M0 ' + (-L) + ' L' + w + ' ' + (-w) + ' L' + L + ' 0 L' + w + ' ' + w + ' L0 ' + L + ' L' + (-w) + ' ' + w + ' L' + (-L) + ' 0 L' + (-w) + ' ' + (-w) + ' Z"/><circle r="' + (1.4 * k).toFixed(2) + '"/></g>';
+    }
+    out.push('<g fill="' + th.star + '">' + sparkles + '</g>');
+    out.push('<rect width="' + W + '" height="' + H + '" fill="url(#' + idp + 'vig)"/>');
+    };
+    var moonsAt = [];
+
+    /* a fine double border, kept inside the visible face (canvas wraps around its frame) */
+    var b1 = side - (opts.inset > 0.1 ? 0.03 : 0.035) * W, b2 = b1 + 0.008 * W;
+    fg.push('<g fill="none" stroke="' + th.line + '" stroke-opacity="' + (th.dark ? 0.45 : 0.5) + '">' +
+      '<rect x="' + b1 + '" y="' + b1 + '" width="' + (W - 2 * b1) + '" height="' + (H - 2 * b1) + '" stroke-width="' + (1.2 * k).toFixed(2) + '"/>' +
+      '<rect x="' + b2 + '" y="' + b2 + '" width="' + (W - 2 * b2) + '" height="' + (H - 2 * b2) + '" stroke-width="' + (0.6 * k).toFixed(2) + '"/></g>');
+
+    /* layout: measure each block, then share out the spare height between the gaps */
+    var names = (data.n1 + ' & ' + data.n2).toUpperCase();
+    var nS = fitSize(names, 3.6 * u, cw * 0.9, 0.95);
+    var words = first(opts.words, 'Two moons. Then ours.');
+    var wS = fitSize(words, 6.2 * u, cw * 0.92, 0.42);
+    var colW = [26, 38, 26].map(function (p) { return p * u; }), colGap = 5 * u, rowW = colW[0] + colW[1] + colW[2] + 2 * colGap;
+    var lab = 2.5 * u, sub = 2.3 * u;
+    var st = revealed ? stats(data, !!opts.miles) : {};
+    var statItems = [];
+    if (revealed) {
+      if (st.km != null) statItems.push(st.same ? ['Same city', 'where you were both born'] : [st.dist.toLocaleString('en-US') + ' ' + st.unit, 'between where you were born']);
+      if (st.moons) statItems.push([st.moons.toLocaleString('en-US') + ' full moons', 'before you met']);
+      statItems.push(['One night', data.C.place ? 'in ' + data.C.place : 'that changed everything']);
+    }
+    var labelsH = lab * 1.6 + sub * 1.5 * 3 + sub;
+    var blocks = [nS, 2.4 * u, colW[1] + labelsH, wS * 1.15, statItems.length ? 7.6 * u : 0, 2.2 * u];
+    var gaps = [3.2 * u, 6 * u, 6.5 * u, 6 * u, 5.5 * u];
+    var topY = b2 + 0.07 * W, botY = H - b2 - 0.06 * W, avail = botY - topY;
+    var used = blocks.reduce(function (a, b) { return a + b; }, 0), gsum = gaps.reduce(function (a, b) { return a + b; }, 0);
+    var scale = Math.max(0.6, Math.min(2.2, (avail - used) / gsum));
+    var y = topY + Math.max(0, (avail - used - gsum * scale) / 2);
+    var cx = W / 2;
+
+    // names
+    text(cx, y + nS * 0.8, names, nS, { serif: true, spacing: 0.3, color: th.gold });
+    y += nS + gaps[0] * scale;
+    // divider with a small star
+    var dy = y + 1.2 * u, dl = 12 * u, s4 = 1.1 * u;
+    fg.push('<g stroke="' + th.gold + '" stroke-opacity="0.6" stroke-width="' + (0.8 * k).toFixed(2) + '"><line x1="' + (cx - dl) + '" y1="' + dy + '" x2="' + (cx - 2.4 * u) + '" y2="' + dy + '"/><line x1="' + (cx + 2.4 * u) + '" y1="' + dy + '" x2="' + (cx + dl) + '" y2="' + dy + '"/></g>' +
+      '<path fill="' + th.gold + '" d="M' + cx + ' ' + (dy - s4) + ' L' + (cx + s4 * 0.28) + ' ' + (dy - s4 * 0.28) + ' L' + (cx + s4) + ' ' + dy + ' L' + (cx + s4 * 0.28) + ' ' + (dy + s4 * 0.28) + ' L' + cx + ' ' + (dy + s4) + ' L' + (cx - s4 * 0.28) + ' ' + (dy + s4 * 0.28) + ' L' + (cx - s4) + ' ' + dy + ' L' + (cx - s4 * 0.28) + ' ' + (dy - s4 * 0.28) + ' Z"/>');
+    y += 2.4 * u + gaps[1] * scale;
+
+    // the three moons on one baseline, joined by a faint orbit
+    var baseline = y + colW[1], x = (W - rowW) / 2, centers = [];
+    data.cols.forEach(function (c, ci) { var d = colW[ci]; centers.push([x + d / 2, baseline - d / 2, d]); x += d + colGap; });
+    moonsAt = centers;
+    fg.push('<path d="M' + centers[0][0] + ' ' + centers[0][1] + ' Q' + cx + ' ' + (centers[1][1] - colW[1] * 0.42) + ' ' + centers[2][0] + ' ' + centers[2][1] + '" fill="none" stroke="' + th.line + '" stroke-opacity="0.35" stroke-width="' + (0.9 * k).toFixed(2) + '" stroke-dasharray="' + (1 * k) + ' ' + (5 * k) + '" stroke-linecap="round"/>');
+    data.cols.forEach(function (c, ci) {
+      var d = colW[ci], mx = centers[ci][0], my = centers[ci][1], s = d / 100, m = c.m, id = idp + 'm' + ci;
+      fg.push('<circle cx="' + mx + '" cy="' + my + '" r="' + (d * 0.66) + '" fill="url(#' + idp + 'halo)"/>');
+      if (!revealed) {
+        fg.push('<circle cx="' + mx + '" cy="' + my + '" r="' + (d * 0.46) + '" fill="' + th.bg + '" stroke="' + th.gold + '" stroke-opacity="0.6" stroke-width="' + (1 * k) + '" stroke-dasharray="' + (3 * k) + ' ' + (4 * k) + '"/>');
+      } else {
+        var rot = m.south ? 'rotate(180 50 50)' : '';
+        fg.push('<g transform="translate(' + (mx - d / 2) + ' ' + (my - d / 2) + ') scale(' + s + ')">' +
+          '<defs><filter id="' + id + 'b" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="0.9"/></filter>' +
+          '<mask id="' + id + 'k" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><path d="' + m.d + '" fill="#fff" filter="url(#' + id + 'b)"/></mask></defs>' +
+          '<circle cx="50" cy="50" r="45.6" fill="' + (th.shadow || th.bg) + '"/>' +
+          '<image href="' + tex + '" x="4" y="4" width="92" height="92" opacity="' + th.earth + '" transform="' + rot + '"/>' +
+          '<g mask="url(#' + id + 'k)"><image href="' + tex + '" x="4" y="4" width="92" height="92" transform="' + rot + '"/></g></g>');
+      }
+      var lines = [String(c.label).toUpperCase()];
+      var ty = baseline + lab * 2.1;
+      text(mx, ty, lines[0], fitSize(lines[0], lab, d * 1.15, 0.78), { spacing: 0.18, weight: 500, color: th.gold });
+      ty += sub * 1.55;
+      text(mx, ty, m.date, fitSize(m.date, sub, d * 1.2, 0.52), { color: th.muted });
+      if (ci !== 1 && m.place) { ty += sub * 1.4; text(mx, ty, m.place, fitSize(m.place, sub, d * 1.2, 0.52), { color: th.muted }); }
+      if (revealed) { ty += sub * 1.55; var ph = m.name.charAt(0).toUpperCase() + m.name.slice(1); text(mx, ty, ph, fitSize(ph, sub * 1.12, d * 1.2, 0.42), { serif: true, italic: true, color: th.text, opacity: 0.8 }); }
+    });
+    y += colW[1] + labelsH + gaps[2] * scale;
+
+    // their words
+    text(cx, y + wS * 0.85, words, wS, { serif: true, italic: true });
+    y += wS * 1.15 + gaps[3] * scale;
+
+    // their numbers
+    if (statItems.length) {
+      var colWidth = Math.min(30 * u, cw / statItems.length), sx0 = cx - colWidth * statItems.length / 2;
+      statItems.forEach(function (it, si) {
+        var mxs = sx0 + colWidth * (si + 0.5), big = fitSize(it[0], 4.1 * u, colWidth * 0.92, 0.48), cap = fitSize(it[1], 2.1 * u, colWidth * 0.92, 0.5);
+        text(mxs, y + 4.1 * u * 0.82, it[0], big, { serif: true, color: th.gold });
+        text(mxs, y + 4.1 * u + 2.9 * u, it[1], cap, { color: th.muted });
+        if (si) fg.push('<line x1="' + (sx0 + colWidth * si) + '" y1="' + (y + 0.4 * u) + '" x2="' + (sx0 + colWidth * si) + '" y2="' + (y + 7.2 * u) + '" stroke="' + th.line + '" stroke-opacity="0.35" stroke-width="' + (0.8 * k).toFixed(2) + '"/>');
+      });
+      y += 7.6 * u + gaps[4] * scale;
+    } else y += gaps[4] * scale;
+
+    // where it happened, like a star chart
+    var place = data.C.place ? String(data.C.place).toUpperCase() : '';
+    var co = data.C.lat != null && data.C.lng != null ? coord(data.C.lat, 'N', 'S') + '  ·  ' + coord(data.C.lng, 'E', 'W') : '';
+    var foot = [place, revealed ? co : ''].filter(Boolean).join('   ·   ');
+    if (foot) text(cx, y + 2 * u, foot, fitSize(foot, 2.1 * u, cw * 0.9, 0.75), { spacing: 0.22, color: th.muted });
+
+    drawSky();
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" preserveAspectRatio="xMidYMid meet">' + out.join('') + fg.join('') + '</svg>';
   }
 
   /* ---------- the relationship moon reading ---------- */
@@ -301,25 +458,18 @@
   function renderReadingPages(el, o, theme, idp) {
     if (!el) return;
     var th = THEMES[theme] || THEMES.midnight, b = build(o), secs = reading(o, b), names = b.n1 + ' & ' + b.n2;
-    var nameSize = Math.min(46, 480 / Math.max(1, names.length * 0.42));
     var band = isLightHex(th.bg) ? th.gold : th.bg;
     var foot = function (n) { return '<div class="pp-foot"><span>OUR MOONS &nbsp;·&nbsp; ' + esc(names.toUpperCase()) + '</span><span>' + n + '</span></div>'; };
     var kick = function (t) { return '<div class="pp-kick">' + t + '</div>'; };
-    var sizes = [112, 160, 112];
+    var nameSize = Math.min(40, 480 / Math.max(1, names.length * 0.42));
     var cover = '<div class="pp-page" style="background:' + th.bg + ';color:' + th.text + '">' +
-      starsSVG(120, seedOf(names), th.gold, function (x, y) { return x > 70 && x < 542 && [[56, 100], [118, 210], [245, 485], [512, 612], [670, 730]].some(function (r) { return y > r[0] && y < r[1]; }); }) +
+      starsSVG(110, seedOf(names), th.gold, function (x, y) { return (x > 90 && x < 522 && y > 200 && y < 700) || (x > 70 && x < 542 && [[56, 100], [118, 196], [712, 742]].some(function (r) { return y > r[0] && y < r[1]; })); }) +
       '<div class="pp-border" style="border-color:' + th.gold + '"></div>' +
       '<div class="pp-cover">' +
       '<div class="pp-brand" style="color:' + th.gold + '">OUR MOONS</div><div class="pp-brand-rule" style="background:' + th.gold + '"></div>' +
       '<div class="pp-sub" style="color:' + th.muted + '">A RELATIONSHIP MOON READING</div>' +
       '<div class="pp-names" style="font-size:calc(' + nameSize.toFixed(1) + ' * var(--pt))">' + esc(names) + '</div>' +
-      '<div class="pp-stats" style="color:' + th.gold + '">' + esc(statsLine(stats(b, usesMiles())).join('  ·  ').toUpperCase()) + '</div>' +
-      '<div class="pp-moons">' + b.cols.map(function (c, i) {
-        return '<div class="pp-mcol" style="width:calc(' + (sizes[i] + 34) + ' * var(--pt))"><span style="width:calc(' + sizes[i] + ' * var(--pt))">' + moonSVG(c.m, idp + 'c' + i, th.earth, false) + '</span>' +
-          '<div class="pp-mlabel" style="color:' + th.gold + '">' + esc(c.label) + '</div><div class="pp-msub" style="color:' + th.muted + '">' + esc(c.sub).replace(/\n/g, '<br>') + '</div></div>';
-      }).join('') + '</div>' +
-      '<div class="pp-words">' + esc(first(o.words, 'Two moons. Then ours.')) + '</div>' +
-      '<div class="pp-sub" style="color:' + th.muted + '">' + esc(String(b.city).toUpperCase()) + '</div>' +
+      '<div class="pp-art" style="border-color:' + th.gold + '">' + printSVG(b, { width: 1000, height: 1250, theme: theme, words: o.words, idp: idp + 'art', revealed: true, miles: usesMiles() }) + '</div>' +
       '<div class="pp-made" style="color:' + th.muted + '">Made for ' + esc(names) + '<span style="color:' + th.gold + '">OURMOONSCO.COM</span></div></div></div>';
 
     var person = function (c, sec, name, i) {
@@ -501,7 +651,7 @@
     update(); paintSky();
   }
 
-  window.OMMoons = { build: build, stats: stats, usesMiles: usesMiles, statsLine: statsLine, renderPrint: renderPrint, reading: reading, THEMES: THEMES, esc: esc, first: first, DESIGN_KEY: DESIGN_KEY, loadDesign: loadDesign, saveDesign: saveDesign };
+  window.OMMoons = { build: build, printSVG: printSVG, PRINT_THEMES: PRINT_THEMES, stats: stats, usesMiles: usesMiles, statsLine: statsLine, renderPrint: renderPrint, reading: reading, THEMES: THEMES, esc: esc, first: first, DESIGN_KEY: DESIGN_KEY, loadDesign: loadDesign, saveDesign: saveDesign };
 
   function start() {
     if (window.Astronomy && window.OM_CITIES) init();

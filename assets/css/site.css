@@ -147,7 +147,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 500; color: var(--ink); mar
 .split { display: flex; flex-wrap: wrap; align-items: center; gap: 56px; }
 .split > * { flex: 1 1 420px; min-width: 0; }
 .split .copy { display: flex; flex-direction: column; gap: 20px; }
-.photo { width: 100%; object-fit: cover; border-radius: 18px; }
+.photo { width: 100%; height: auto; object-fit: cover; border-radius: 18px; }
 .product-list { margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 12px; font-size: 17px; line-height: 1.6; color: var(--on-dark); }
 .format-row { display: flex; justify-content: space-between; gap: 16px; padding: 20px 24px; border: 1px solid var(--line-dark); border-radius: 14px; font-size: 17px; }
 .format-row span:last-child { color: var(--gold); }
@@ -386,3 +386,15 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 500; color: var(--ink); mar
 .pp-stats { font-size: calc(7.5 * var(--pt)); letter-spacing: calc(2 * var(--pt)); margin-top: calc(10 * var(--pt)); text-align: center; white-space: nowrap; }
 .strike { text-decoration: line-through; opacity: .6; margin-right: 4px; font-weight: 400; }
 .badge.holiday { background: #F3E3C2; color: #6B4A12; }
+
+/* the print preview is now one SVG, drawn exactly like the print file */
+.print.print-svg { padding: 0; display: block; border: 0; container-type: normal; overflow: hidden; }
+.print.print-svg > svg { display: block; width: 100%; height: 100%; }
+.mockup .print.print-svg { padding: 0; }
+
+.pp-art { position: absolute !important; left: calc(120 * var(--pt)); top: calc(210 * var(--pt)); width: calc(372 * var(--pt)); aspect-ratio: 4 / 5; border: 1px solid; border-color: rgba(217,190,134,.5) !important; box-shadow: calc(3 * var(--pt)) calc(6 * var(--pt)) calc(10 * var(--pt)) rgba(0,0,0,.35); overflow: hidden; }
+.pp-art svg { display: block; width: 100%; height: 100%; }
+.pp-cover .pp-sub { margin-top: calc(28 * var(--pt)); }
+.pp-cover .pp-brand-rule { margin-top: calc(10 * var(--pt)); }
+.pp-cover { padding-top: calc(62 * var(--pt)) !important; }
+.pp-made { bottom: calc(66 * var(--pt)) !important; }
