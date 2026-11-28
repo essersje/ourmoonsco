@@ -49,11 +49,7 @@
       "maxDuration": 60,
       "includeFiles": "{lib/**,assets/js/**}"
     },
-    "api/gelato-check.js": {
-      "maxDuration": 60,
-      "includeFiles": "{lib/**,assets/js/**}"
-    },
-    "api/admin-costs.js": {
+    "api/admin.js": {
       "maxDuration": 60,
       "includeFiles": "{lib/**,assets/js/**}"
     }
