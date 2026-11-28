@@ -54,8 +54,18 @@ module.exports = async (req, res) => {
   const sampleFile = origin + '/assets/img/sideboard.jpg';
   const started = Date.now();
 
+  // Send the top of the page straight away so it never looks stuck.
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Our Moons admin</title><style>${CSS}</style></head><body>
+<header><div class="wrap"><h1>Our Moons · Admin</h1><div class="sub">Gelato products, cost of goods and margins. Private: don’t share this link.</div></div></header><div class="wrap">
+<p class="note" style="margin-top:16px">Reading your Gelato catalog and prices… this takes up to 20 seconds.</p>`);
+
   let cat = null, fatal = '';
-  try { cat = await withTimeout(gelato.catalogs(), 35000); } catch (e) { fatal = e.message; }
+  try { cat = await withTimeout(gelato.catalogs(), 30000); } catch (e) { fatal = e.message; }
 
   const combos = [];
   for (const format of ['framed', 'poster', 'canvas']) for (const size of Object.keys(C.sizes)) {
@@ -65,16 +75,18 @@ module.exports = async (req, res) => {
   }
   let rows = [], card = null;
   if (cat) {
-    rows = await pool(combos, 8, async (sel) => {
-      const r = await gelato.resolve(sel);
-      if (!r.productUid) return { sel, r };
-      const left = 52000 - (Date.now() - started);
-      if (left < 3000) return { sel, r, skipped: true };
-      const [price, quote] = await Promise.all([
-        withTimeout(gelato.productPrice(r.productUid, country), Math.min(left, 15000)).catch((e) => ({ error: e.message })),
-        withTimeout(gelato.shippingQuote(r.productUid, country, sampleFile), Math.min(left, 15000)).catch((e) => ({ error: e.message }))
-      ]);
-      return { sel, r, price, quote };
+    const resolved = await Promise.all(combos.map(async (sel) => ({ sel, r: await gelato.resolve(sel) })));
+    // One shipping quote per format and size (frame and paper don't change shipping).
+    const quoteKeys = {};
+    resolved.forEach((x) => { if (x.r.productUid) { const k = x.sel.format + ':' + x.sel.size; if (!quoteKeys[k]) quoteKeys[k] = x.r.productUid; } });
+    const quotes = {};
+    await Promise.all(Object.entries(quoteKeys).map(async ([k, uid]) => {
+      quotes[k] = await withTimeout(gelato.shippingQuote(uid, country, sampleFile), 20000).catch((e) => ({ error: e.message }));
+    }));
+    rows = await pool(resolved, 10, async (x) => {
+      if (!x.r.productUid) return x;
+      const price = await withTimeout(gelato.productPrice(x.r.productUid, country), 15000).catch((e) => ({ error: e.message }));
+      return Object.assign(x, { price, quote: quotes[x.sel.format + ':' + x.sel.size] });
     });
     card = await gelato.resolveCard().catch((e) => ({ error: e.message }));
     if (card && card.productUid) card.price = await withTimeout(gelato.productPrice(card.productUid, country), 8000).catch(() => null);
@@ -119,14 +131,10 @@ module.exports = async (req, res) => {
   } else cardHtml = `<div class="opt"><div class="top"><h3>${esc(C.card.name)}</h3><span class="badge bad">No match</span></div><div class="note">No 5×7 card found. ${esc((card && card.error) || '')}</div></div>`;
 
   const diag = cat ? Object.entries(cat.diag || {}).map(([k, d]) => `<details><summary>${esc(k)} · catalog “${esc(d.catalog || 'none')}” · ${d.count != null ? d.count + ' products in our sizes' : 'no products'}${d.error ? ' · ERROR' : ''}</summary>
-<pre>${esc(JSON.stringify({ error: d.error, filterError: d.filterError, filters: d.filters, filteredCount: d.filteredCount, usedCatalogScan: d.fallback, scanned: d.scanned, sampleOfWholeCatalog: d.sampleAll, sampleInOurSizes: d.sample, sampleAttributes: d.sampleAttributes, catalogKeys: d.rawKeys }, null, 2))}</pre>
-<pre>${esc((d.attributes || []).map((a) => a.uid + ': ' + a.values.join(', ')).join('\n'))}</pre></details>`).join('') : '';
-
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>Our Moons admin</title><style>${CSS}</style></head><body>
-<header><div class="wrap"><h1>Our Moons · Admin</h1><div class="sub">Gelato products, cost of goods and margins. Private: don’t share this link.</div></div></header>
-<div class="wrap">
-<div class="chips" style="margin-top:16px">${chip(!!process.env.STRIPE_SECRET_KEY, 'Stripe key ' + (process.env.STRIPE_SECRET_KEY ? 'set' : 'missing'))}${chip(!!process.env.GELATO_API_KEY, 'Gelato key ' + (process.env.GELATO_API_KEY ? 'set' : 'missing'))}${chip(true, live ? 'Orders go straight to production' : 'Orders arrive in Gelato as drafts', !live)}</div>
+<pre>${esc(JSON.stringify({ error: d.error, sizeValuesFound: d.sizeValues, filtersSent: d.filters, sampleInOurSizes: d.sample, sampleAttributes: d.sampleAttributes, firstProductInCatalog: d.sampleWholeCatalog }, null, 2))}</pre>
+<pre>${esc(Object.entries(d.attributes || {}).map(([a, v]) => a + ': ' + v.join(', ')).join('\n'))}</pre></details>`).join('') : '';
+  const html = `
+<div class="chips">${chip(!!process.env.STRIPE_SECRET_KEY, 'Stripe key ' + (process.env.STRIPE_SECRET_KEY ? 'set' : 'missing'))}${chip(!!process.env.GELATO_API_KEY, 'Gelato key ' + (process.env.GELATO_API_KEY ? 'set' : 'missing'))}${chip(true, live ? 'Orders go straight to production' : 'Orders arrive in Gelato as drafts', !live)}</div>
 <div class="tabs">${Object.entries(COUNTRIES).map(([c, n]) => `<a class="${c === country ? 'on' : ''}" href="?token=${encodeURIComponent(token)}&country=${c}">${n}</a>`).join('')}</div>
 ${fatal ? `<div class="opt" style="border-color:var(--bad)"><h3 style="color:var(--bad)">Couldn’t read the Gelato catalog</h3><div class="note">${esc(fatal)}</div></div>` : ''}
 <div class="stats"><div class="stat"><b>${matched} / ${combos.length}</b><span>options matched to Gelato</span></div>
@@ -138,9 +146,5 @@ ${sectionsHtml}
 <h2>Diagnostics</h2>${diag || '<p class="note">No catalog data.</p>'}
 <p class="note">Generated in ${((Date.now() - started) / 1000).toFixed(1)}s · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC</p>
 </div></body></html>`;
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'");
-  return res.status(200).send(html);
+  res.end(html);
 };
