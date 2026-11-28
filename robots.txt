@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /thank-you
+Disallow: /customize
 Sitemap: https://ourmoonsco.com/sitemap.xml

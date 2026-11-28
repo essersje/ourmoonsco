@@ -9,7 +9,6 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function first(v, f) { return String(v || '').trim() || f; }
   function norm(x) { return String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
-  function money(n) { return n == null ? '' : (cfg.currencySymbol || '$') + Number(n).toFixed(Number(n) % 1 ? 2 : 0); }
 
   /* ---------- cities: name, region, IANA time zone, latitude ---------- */
   var IDX = null;
@@ -234,9 +233,11 @@
   }
 
   /* ---------- page wiring ---------- */
-  var state = { theme: 'midnight', format: 'framed', card: true, revealed: false };
-  var FORMATS = { poster: 'Poster', framed: 'Framed poster', canvas: 'Canvas' };
+  var DESIGN_KEY = 'om_design_v1';
+  var state = { theme: 'midnight', revealed: false };
   var FIELDS = ['n1', 'a', 'ta', 'pa', 'n2', 'b', 'tb', 'pb', 'c', 't', 'city', 'words'];
+  function loadDesign() { try { return JSON.parse(localStorage.getItem(DESIGN_KEY) || 'null'); } catch (e) { return null; } }
+  function saveDesign(d) { try { localStorage.setItem(DESIGN_KEY, JSON.stringify(d)); return true; } catch (e) { return false; } }
   function values() { var o = {}; FIELDS.forEach(function (f) { var e = $(f); o[f] = e ? e.value : ''; }); return o; }
 
   function stars(svg, n, w, h, seed, rmin, rmax, op) {
@@ -261,12 +262,6 @@
     $('words-left').textContent = (40 - String(o.words || '').length) + ' characters left';
     $('theme-name').textContent = THEMES[state.theme].name;
     document.querySelectorAll('#swatches button').forEach(function (btn) { btn.setAttribute('aria-pressed', String(btn.dataset.theme === state.theme)); });
-    document.querySelectorAll('#formats button').forEach(function (btn) { btn.setAttribute('aria-pressed', String(btn.dataset.format === state.format)); });
-    var card = $('card-toggle');
-    card.setAttribute('aria-pressed', String(state.card));
-    card.querySelector('.label').textContent = state.card ? 'Included: printed moon reading card' : 'Add the printed moon reading card';
-    card.querySelector('.state').textContent = state.card ? 'Yes' : 'No';
-    $('checkout').textContent = 'Checkout · ' + FORMATS[state.format] + ' →';
     if (state.revealed) {
       $('preview-caption').hidden = false;
       $('preview-caption').textContent = 'Born under a ' + b.A.name + ' and a ' + b.B.name + '. Met under a ' + b.C.name + '.';
@@ -276,8 +271,8 @@
   }
 
   function initPrices() {
-    var P = cfg.prices || {};
-    document.querySelectorAll('[data-price]').forEach(function (n) { var v = P[n.dataset.price]; n.textContent = v == null ? '' : money(v); n.hidden = v == null; });
+    var C = window.OM_CATALOG; if (!C) return;
+    document.querySelectorAll('[data-from]').forEach(function (n) { n.textContent = 'From ' + C.money(C.fromPrice(n.dataset.from)); });
   }
 
   function initGallery() {
@@ -308,7 +303,12 @@
     }
     var skyTimer; window.addEventListener('resize', function () { clearTimeout(skyTimer); skyTimer = setTimeout(paintSky, 200); });
     initGallery(); initPrices();
-    FIELDS.forEach(function (f) { var e = $(f); if (e) e.addEventListener('input', function () { $('checkout-status').hidden = true; update(); }); });
+    var saved = loadDesign();
+    if (saved && saved.fields) {
+      FIELDS.forEach(function (f) { if ($(f) && saved.fields[f] != null) $(f).value = saved.fields[f]; });
+      if (THEMES[saved.theme]) state.theme = saved.theme;
+    }
+    FIELDS.forEach(function (f) { var e = $(f); if (e) e.addEventListener('input', update); });
     $('reveal').addEventListener('click', function () {
       var o = values();
       if (!o.a || !o.b || !o.c) { $('reveal-error').hidden = false; return; }
@@ -321,32 +321,18 @@
       if (window.omTrack) window.omTrack('ViewContent', { content_name: 'Three Moons print' });
     });
     document.querySelectorAll('#swatches button').forEach(function (btn) { btn.addEventListener('click', function () { state.theme = btn.dataset.theme; update(); }); });
-    document.querySelectorAll('#formats button').forEach(function (btn) { btn.addEventListener('click', function () { state.format = btn.dataset.format; update(); }); });
-    $('card-toggle').addEventListener('click', function () { state.card = !state.card; update(); });
-    $('checkout').addEventListener('click', checkout);
+    $('continue').addEventListener('click', function () {
+      var o = values();
+      if (!o.a || !o.b || !o.c) { $('reveal-error').hidden = false; $('reveal-error').scrollIntoView({ block: 'center' }); return; }
+      saveDesign({ fields: o, theme: state.theme, savedAt: Date.now() });
+      if (window.omTrack) window.omTrack('AddToCart', { content_name: 'Three Moons print' });
+      window.location.href = '/customize';
+    });
+    if (saved && saved.fields && location.hash === '#create') $('reveal').click();
     update(); paintSky();
   }
 
-  function checkout() {
-    var o = values(), b = build(o), btn = $('checkout'), status = $('checkout-status');
-    var payload = {
-      format: state.format, theme: state.theme, card: state.card, words: first(o.words, 'Two moons. Then ours.'),
-      n1: b.n1, n2: b.n2, a: o.a, ta: o.ta, pa: o.pa, b: o.b, tb: o.tb, pb: o.pb, c: o.c, t: o.t, city: o.city,
-      phases: [b.A.name, b.C.name, b.B.name].join(' | ')
-    };
-    btn.disabled = true; status.hidden = false; status.textContent = 'Opening secure checkout…';
-    if (window.omTrack) window.omTrack('InitiateCheckout', { content_name: 'Three Moons print' });
-    fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (res) {
-        if (res.ok && res.j.url) { window.location.href = res.j.url; return; }
-        throw new Error(res.j && res.j.error);
-      })
-      .catch(function () {
-        btn.disabled = false;
-        status.innerHTML = "Online checkout isn't open just yet. Email us at <a href=\"mailto:" + esc(cfg.email) + '">' + esc(cfg.email) + '</a> and we’ll take your order personally.';
-      });
-  }
+  window.OMMoons = { build: build, renderPrint: renderPrint, reading: reading, THEMES: THEMES, esc: esc, first: first, DESIGN_KEY: DESIGN_KEY, loadDesign: loadDesign, saveDesign: saveDesign };
 
   function start() {
     if (window.Astronomy && window.OM_CITIES) init();
