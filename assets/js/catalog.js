@@ -37,7 +37,7 @@
       slim: { name: 'Slim', blurb: 'About 2 cm deep, sits neatly against the wall.', add: 0, gelato: 'slim' },
       thick: { name: 'Thick', blurb: '4 cm deep, a bold gallery edge.', add: { s: 1500, m: 1500, l: 3500 }, gelato: 'thick' }
     },
-    card: { name: 'Printed moon reading card', blurb: 'Your relationship moon reading, printed on cotton card to tuck inside the gift.', price: 1200 },
+    reading: { name: 'Your moon reading (PDF)', blurb: 'A beautifully designed PDF of your full relationship moon reading, ready to print or give. Included free, and yours to download the moment you order.' },
     themes: { midnight: 'Midnight', ivory: 'Ivory', dusk: 'Dusk' }
   };
 
@@ -50,8 +50,7 @@
       size: C.sizes[sel.size] ? sel.size : 'm',
       frame: f === 'framed' ? (C.frames[sel.frame] ? sel.frame : 'natural') : null,
       paper: f !== 'canvas' ? (C.papers[sel.paper] ? sel.paper : 'premium') : null,
-      depth: f === 'canvas' ? (C.depths[sel.depth] ? sel.depth : 'slim') : null,
-      card: sel.card === true
+      depth: f === 'canvas' ? (C.depths[sel.depth] ? sel.depth : 'slim') : null
     };
   };
   /* Upgrade price of a paper or depth option for a size (add is a number or { s, m, l }). */
@@ -61,7 +60,7 @@
     var s = C.normalise(sel);
     return C.formats[s.format].sizes[s.size] + (s.paper ? C.addFor(C.papers[s.paper], s.size) : 0) + (s.depth ? C.addFor(C.depths[s.depth], s.size) : 0);
   };
-  C.subtotal = function (sel) { var s = C.normalise(sel); return C.printPrice(s) + (s.card ? C.card.price : 0); };
+  C.subtotal = function (sel) { return C.printPrice(sel); };
   C.shippingFor = function (subtotal) { return subtotal >= C.freeShippingThreshold ? 0 : C.shipping; };
   C.fromPrice = function (format) { var z = C.formats[format].sizes; return Math.min(z.s, z.m, z.l); };
   /* A human description of the print, used on the page and in Stripe. */

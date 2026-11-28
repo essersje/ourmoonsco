@@ -1,4 +1,4 @@
-/* Our Moons — the print funnel: format, size, frame / paper / depth, extras, review, checkout. */
+/* Our Moons — the print funnel: format, size, frame / paper / depth, review, checkout. */
 (function () {
   'use strict';
   var C = window.OM_CATALOG, M = window.OMMoons, cfg = window.OM_CONFIG || {};
@@ -15,7 +15,7 @@
     var list = ['format', 'size'];
     if (sel.format === 'framed') list.push('frame');
     list.push(sel.format === 'canvas' ? 'depth' : 'paper');
-    list.push('extras', 'review');
+    list.push('review');
     return list;
   }
   var TITLES = {
@@ -24,7 +24,6 @@
     frame: ['Choose your frame', 'Solid, sustainably sourced wood, ready to hang.'],
     paper: ['Choose your paper', 'Both are matte, so your moons never catch the glare.'],
     depth: ['Choose your canvas depth', 'Your print wraps around a wooden frame.'],
-    extras: ['Add your moon reading', 'Make the gift complete.'],
     review: ['Review your print', 'Check everything once more before checkout.']
   };
   var current = 'format';
@@ -101,17 +100,8 @@
           '<span class="opt-top"><strong>' + d.name + '</strong><span class="opt-price">' + (C.addFor(d, sel.size) ? '+' + C.money(C.addFor(d, sel.size)) : 'Included') + '</span></span><span class="opt-blurb">' + d.blurb + '</span>');
       }).join('') + '</div>';
     }
-    if (current === 'extras') {
-      var b = M.build(design.fields), secs = M.reading(design.fields, b);
-      body = '<label class="opt check"><input type="checkbox" id="card"' + (sel.card ? ' checked' : '') + '><span class="opt-body">' +
-        '<span class="opt-top"><strong>' + C.card.name + '</strong><span class="opt-price">+' + C.money(C.card.price) + '</span></span>' +
-        '<span class="opt-blurb">' + C.card.blurb + '</span></span></label>' +
-        '<div class="card-preview" aria-label="What your card says"><div class="eyebrow">Your card will read</div>' +
-        secs.slice(0, 2).map(function (s) { return '<div class="sec-h">' + esc(s.h) + '</div><p>' + esc(s.p) + '</p>'; }).join('') +
-        '<p class="fade">…and four more sections about how your moons meet, your Sun and Moon, the night it began and what your moons ask of you.</p></div>';
-    }
     if (current === 'review') {
-      var s = sel, z = C.sizes[s.size], sub = C.subtotal(s), ship = C.shippingFor(sub);
+      var s = sel, z = C.sizes[s.size], sub = C.subtotal(s), ship = C.shippingFor(sub), b = M.build(design.fields), secs = M.reading(design.fields, b);
       var rows = [
         ['Your design', esc(M.first(design.fields.n1, 'You')) + ' &amp; ' + esc(M.first(design.fields.n2, 'Him')) + ' · ' + esc(C.themes[design.theme] || 'Midnight') + ' · “' + esc(M.first(design.fields.words, 'Two moons. Then ours.')) + '”', '/#create'],
         ['Format', C.formats[s.format].name, 'format'],
@@ -120,19 +110,22 @@
       if (s.frame) rows.push(['Frame', C.frames[s.frame].name, 'frame']);
       if (s.paper) rows.push(['Paper', C.papers[s.paper].name, 'paper']);
       if (s.depth) rows.push(['Depth', C.depths[s.depth].name, 'depth']);
-      rows.push(['Moon reading card', s.card ? 'Added' : 'Not added', 'extras']);
+      rows.push(['Moon reading', 'Designed PDF, included free', '']);
       body = '<dl class="review">' + rows.map(function (r) {
-        var link = r[2].charAt(0) === '/' ? '<a href="' + r[2] + '">Edit</a>' : '<button type="button" class="linkbtn" data-goto="' + r[2] + '">Edit</button>';
+        var link = !r[2] ? '' : r[2].charAt(0) === '/' ? '<a href="' + r[2] + '">Edit</a>' : '<button type="button" class="linkbtn" data-goto="' + r[2] + '">Edit</button>';
         return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd><dd class="edit">' + link + '</dd></div>';
       }).join('') + '</dl>' +
         '<div class="totals">' +
         '<div><span>Print</span><span>' + C.money(C.printPrice(s)) + '</span></div>' +
-        (s.card ? '<div><span>Moon reading card</span><span>' + C.money(C.card.price) + '</span></div>' : '') +
+        '<div><span>Moon reading (PDF)</span><span>Free</span></div>' +
         '<div><span>Shipping</span><span>' + (ship ? C.money(ship) : 'Free') + '</span></div>' +
         '<div class="grand"><span>Total (USD)</span><span>' + C.money(sub + ship) + '</span></div>' +
         (ship ? '<p class="nudge">Add ' + C.money(C.freeShippingThreshold - sub) + ' more for free worldwide shipping.</p>' : '<p class="nudge ok">You get free worldwide shipping.</p>') +
         '<p class="small">Taxes and import duties, if any, are shown at checkout or charged by your country on delivery.</p></div>' +
-        '<p class="small">Made to order in 2–3 business days, then delivered in 7–10 business days. Because it’s personalised, please check every name, date and city. <a href="/returns">Returns &amp; refunds</a></p>';
+        '<p class="small">Made to order in 2–3 business days, then delivered in 7–10 business days. Because it’s personalised, please check every name, date and city. <a href="/returns">Returns &amp; refunds</a></p>' +
+        '<div class="card-preview" aria-label="Your moon reading"><div class="eyebrow">Included free: your moon reading</div>' +
+        secs.slice(0, 2).map(function (s) { return '<div class="sec-h">' + esc(s.h) + '</div><p>' + esc(s.p) + '</p>'; }).join('') +
+        '<p class="fade">…plus how your moons meet, your Sun and Moon, the night it began and what your moons ask of you. ' + C.reading.blurb + '</p></div>';
     }
     $('step-body').innerHTML = body;
     $('back').hidden = i === 0;
@@ -164,7 +157,6 @@
       sel[t.name] = t.value;
       sel = C.normalise(sel);
     }
-    if (t.id === 'card') sel.card = t.checked;
     saveSel();
     paintBar(); paintPreview();
   }

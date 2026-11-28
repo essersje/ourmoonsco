@@ -275,3 +275,8 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 500; color: var(--ink); mar
   .review > div { grid-template-columns: 1fr auto; }
   .review dt { grid-column: 1 / -1; }
 }
+
+/* thank-you: moon reading download */
+.reading-download { margin: 36px auto; padding: 28px 24px; max-width: 560px; border: 1px solid var(--line, #E6DDCD); border-radius: 16px; background: #fff; }
+.reading-download h2 { margin-top: 0; }
+.reading-download .btn { margin: 6px 12px 6px 0; }

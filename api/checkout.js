@@ -49,7 +49,7 @@ module.exports = async (req, res) => {
   if (!key) return res.status(503).json({ error: 'Checkout is not configured yet.' });
 
   // Re-price on the server from the catalog; never trust prices sent by the browser.
-  const sel = C.normalise({ format: b.format, size: b.size, frame: b.frame, paper: b.paper, depth: b.depth, card: b.card === true });
+  const sel = C.normalise({ format: b.format, size: b.size, frame: b.frame, paper: b.paper, depth: b.depth });
   const subtotal = C.subtotal(sel);
   const shipping = C.shippingFor(subtotal);
   const z = C.sizes[sel.size];
@@ -57,7 +57,7 @@ module.exports = async (req, res) => {
 
   const personalisation = {
     format: sel.format, size: sel.size, size_label: z.cm, frame: sel.frame || '', paper: sel.paper || '', depth: sel.depth || '',
-    theme: b.theme, reading_card: sel.card ? 'yes' : 'no',
+    theme: b.theme,
     name_1: clean(b.n1, 40), birth_date_1: b.a, birth_time_1: clean(b.ta, 5) || 'unknown', birth_city_1: clean(b.pa, 120),
     name_2: clean(b.n2, 40), birth_date_2: b.b, birth_time_2: clean(b.tb, 5) || 'unknown', birth_city_2: clean(b.pb, 120),
     met_date: b.c, met_time: clean(b.t, 5) || '21:00', met_city: clean(b.city, 120),
@@ -70,7 +70,6 @@ module.exports = async (req, res) => {
       product_data: { name: 'Three Moons print: ' + C.formats[sel.format].name, description: C.describe(sel) + '. For ' + personalisation.name_1 + ' & ' + personalisation.name_2 + '.' }
     }
   }];
-  if (sel.card) items.push({ quantity: 1, price_data: { currency: C.currency, unit_amount: C.card.price, tax_behavior: 'exclusive', product_data: { name: C.card.name } } });
 
   try {
     const proto = req.headers['x-forwarded-proto'] || 'https';

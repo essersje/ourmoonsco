@@ -50,15 +50,12 @@ module.exports = async (req, res) => {
     const origin = process.env.SITE_URL || (proto + '://' + req.headers.host);
     const fileUrl = (k) => `${origin}/api/print-file?s=${session.id}&k=${k}&sig=${stripe.sign(session.id + ':' + k)}`;
 
+    // The moon reading PDF: a signed link we can email (and that we keep on the payment for reference).
+    const readingUrl = `${origin}/api/reading?s=${session.id}&sig=${stripe.sign(session.id + ':reading')}`;
+
     const print = await gelato.resolve(order);
     if (!print.productUid) throw new Error('No Gelato product found for ' + JSON.stringify(order));
     const items = [{ itemReferenceId: session.id + '-print', productUid: print.productUid, quantity: 1, files: [{ type: 'default', url: fileUrl('print') }] }];
-    let cardNote = '';
-    if (order.card) {
-      const card = await gelato.resolveCard();
-      if (card.productUid) items.push({ itemReferenceId: session.id + '-card', productUid: card.productUid, quantity: 1, files: [{ type: 'default', url: fileUrl('card') }] });
-      else cardNote = 'reading card product not found';
-    }
 
     const ship = session.shipping_details || (session.collected_information && session.collected_information.shipping_details) || {};
     const a = ship.address || {};
@@ -78,8 +75,8 @@ module.exports = async (req, res) => {
       metadata: [{ key: 'stripe_session', value: session.id }]
     });
 
-    if (pi) await stripe.post('payment_intents/' + pi.id, { metadata: { gelato_order_id: gelatoOrder.id || 'created', gelato_product: print.productUid, gelato_note: cardNote } });
-    return res.status(200).json({ gelato: gelatoOrder.id, product: print.productUid, note: cardNote || undefined });
+    if (pi) await stripe.post('payment_intents/' + pi.id, { metadata: { gelato_order_id: gelatoOrder.id || 'created', gelato_product: print.productUid, reading_pdf: readingUrl } });
+    return res.status(200).json({ gelato: gelatoOrder.id, product: print.productUid, reading: readingUrl });
   } catch (e) {
     console.error('webhook error', e && e.message);
     return res.status(500).json({ error: e && e.message }); // Stripe retries for up to 3 days

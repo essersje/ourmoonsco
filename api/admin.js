@@ -73,7 +73,7 @@ module.exports = async (req, res) => {
     if (format === 'poster') for (const paper of Object.keys(C.papers)) combos.push({ format, size, paper });
     if (format === 'canvas') for (const depth of Object.keys(C.depths)) combos.push({ format, size, depth });
   }
-  let rows = [], card = null;
+  let rows = [];
   if (cat) {
     const resolved = await Promise.all(combos.map(async (sel) => ({ sel, r: await gelato.resolve(sel) })));
     // One shipping quote per format and size (frame and paper don't change shipping).
@@ -88,8 +88,6 @@ module.exports = async (req, res) => {
       const price = await withTimeout(gelato.productPrice(x.r.productUid, country), 15000).catch((e) => ({ error: e.message }));
       return Object.assign(x, { price, quote: quotes[x.sel.format + ':' + x.sel.size] });
     });
-    card = await gelato.resolveCard().catch((e) => ({ error: e.message }));
-    if (card && card.productUid) card.price = await withTimeout(gelato.productPrice(card.productUid, country), 8000).catch(() => null);
   }
 
   // ---------- page ----------
@@ -127,14 +125,6 @@ ${!isNaN(pct) && pct < 0.5 ? `<div class="note" style="color:var(--warn)">Price 
   const chip = (ok, text, warn) => `<span class="chip ${ok ? (warn ? 'warn' : 'ok') : 'bad'}">${esc(text)}</span>`;
   const live = process.env.GELATO_ORDER_TYPE === 'order';
 
-  let cardHtml = '';
-  if (card && card.productUid) {
-    const cc = card.price && !card.price.error ? card.price.price : NaN;
-    cardHtml = `<div class="opt"><div class="top"><h3>${esc(C.card.name)}</h3><span class="badge ok">Matched</span></div>
-<table><tr><td>Customer pays</td><td>${$(C.card.price / 100)}</td></tr><tr><td>Gelato product</td><td>${$(cc)}</td></tr></table>
-<div class="margin ${C.card.price / 100 - cc < 0 ? 'neg' : ''}"><span>Margin before extra shipping</span><span>${$(C.card.price / 100 - cc)}</span></div>
-<div class="note">Ships in the same order as the print. Check in Gelato whether it adds shipping.</div><div class="uid">${esc(card.productUid)}</div></div>`;
-  } else cardHtml = `<div class="opt"><div class="top"><h3>${esc(C.card.name)}</h3><span class="badge bad">No match</span></div><div class="note">No 5×7 card found. ${esc((card && card.error) || '')}</div></div>`;
 
   const diag = cat ? Object.entries(cat.diag || {}).map(([k, d]) => `<details open><summary>${esc(k)} · catalog “${esc(d.catalog || 'none')}” · ${d.count != null ? d.count + ' products in our sizes' : 'no products'}${d.error ? ' · ERROR' : ''}</summary>
 <pre>${esc(JSON.stringify({ error: d.error, firstTryError: d.firstTryError, sizeValuesFound: d.sizeValues, filterAttempts: d.filterAttempts, sampleInOurSizes: d.sample, sampleAttributes: d.sampleAttributes, firstProductInCatalog: d.sampleWholeCatalog }, null, 2))}</pre>
@@ -149,7 +139,7 @@ ${cat ? Object.entries(cat.diag || {}).filter(([, d]) => d.error || d.firstTryEr
 <div class="stat"><b>${$(C.shipping / 100)}</b><span>shipping we charge under ${$(C.freeShippingThreshold / 100)}</span></div></div>
 <p class="note">Cost of goods = Gelato product + Gelato’s cheapest shipping to ${esc(COUNTRIES[country])} + estimated Stripe fee (2.9% + $0.30; add about 1.5% for international cards). Taxes and import duties are not included. Margins under 50% are highlighted, with the price you would need to reach 50%.</p>
 ${sectionsHtml}
-<h2>Add-on</h2><div class="grid">${cardHtml}</div>
+
 <h2>Diagnostics</h2>${diag || '<p class="note">No catalog data.</p>'}
 <p class="note">Generated in ${((Date.now() - started) / 1000).toFixed(1)}s · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC</p>
 </div></body></html>`;

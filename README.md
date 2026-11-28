@@ -11,7 +11,7 @@ A static site (plain HTML, CSS and JavaScript) with one Vercel serverless functi
 | `index.html` | The sales page, moon builder and moon reading |
 | `shipping.html`, `returns.html`, `terms.html`, `privacy.html`, `cookies.html`, `contact.html`, `accessibility.html` | Policy and help pages |
 | `thank-you.html`, `404.html` | After checkout, and page not found |
-| `assets/js/catalog.js` | **Products and prices**: formats, sizes, frames, papers, canvas depths, reading card, shipping |
+| `assets/js/catalog.js` | **Products and prices**: formats, sizes, frames, papers, canvas depths, shipping |
 | `assets/js/config.js` | Store email and Meta Pixel ID |
 | `customize.html`, `assets/js/customize.js` | The step-by-step print funnel |
 | `assets/js/builder.js` | Moon maths, print preview, moon reading, gallery, checkout button |
@@ -26,7 +26,7 @@ Each moon uses [Astronomy Engine](https://github.com/cosinekitty/astronomy), whi
 ## The buying flow
 
 1. **Sales page** (`index.html`): she enters names, birthdays, birth cities and the night they met, sees the moons and the relationship moon reading, picks a colour and wording, then taps "Choose size & frame".
-2. **Funnel** (`customize.html`, `assets/js/customize.js`): format → size (shown to scale) → frame (framed only) → paper, or depth for canvas → reading card → review → Stripe Checkout.
+2. **Funnel** (`customize.html`, `assets/js/customize.js`): format → size (shown to scale) → frame (framed only) → paper, or depth for canvas → review → Stripe Checkout.
 
 All formats, sizes, frames, papers, depths and prices are in `assets/js/catalog.js`. Checkout re-prices every order from that file on the server, so prices can't be tampered with.
 
@@ -42,8 +42,9 @@ Nothing needs creating in Stripe: products and shipping are sent with each check
 
 1. Stripe sends `checkout.session.completed` to `/api/stripe-webhook`.
 2. The webhook fetches the event back from Stripe (so it can't be forged), finds the matching Gelato product, and creates the Gelato order with the customer's shipping address.
-3. Gelato downloads the artwork from `/api/print-file`, which renders the print (200 DPI PNG, same moon maths and fonts as the site) and the reading card on demand. Links are signed, so nobody else can fetch a customer's file.
-4. The Gelato order id is saved on the Stripe payment (metadata `gelato_order_id`), so a retried event never creates a second order.
+3. Gelato downloads the artwork from `/api/print-file`, which renders the print (200 DPI PNG, same moon maths and fonts as the site) on demand. Links are signed, so nobody else can fetch a customer's file.
+4. Every order includes the **moon reading PDF** (`lib/reading-pdf.js`, served by `/api/reading`): a 3-page US Letter PDF with a cover in the customer's design and the full reading. The thank-you page links to it, and the webhook saves a signed link on the Stripe payment (`reading_pdf` metadata) for the order email.
+5. The Gelato order id is saved on the Stripe payment (metadata `gelato_order_id`), so a retried event never creates a second order.
 
 Vercel environment variables:
 
@@ -52,7 +53,6 @@ Vercel environment variables:
 | `STRIPE_SECRET_KEY` | your Stripe secret key |
 | `GELATO_API_KEY` | your Gelato API key |
 | `GELATO_ORDER_TYPE` | leave unset (or `draft`) so orders wait in Gelato for your approval; set to `order` to send straight to production |
-| `GELATO_CARD_PRODUCT_UID` | optional: force a specific Gelato card product for the reading card |
 | `SITE_URL` | optional, e.g. `https://ourmoonsco.vercel.app` |
 
 Check the product mapping any time at `/api/gelato-check?token=YOUR_ADMIN_TOKEN` (add `&attrs=1` for Gelato's raw attributes). `scripts/gelato-sync.mjs` saves the full catalog locally if you want to inspect it.
