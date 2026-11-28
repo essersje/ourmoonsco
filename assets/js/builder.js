@@ -1,0 +1,356 @@
+/* Our Moons — moon maths, print preview, moon reading, gallery and checkout. */
+(function () {
+  'use strict';
+  var cfg = window.OM_CONFIG || {};
+  var TEX = '/assets/img/moon.webp';
+
+  /* ---------- helpers ---------- */
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function first(v, f) { return String(v || '').trim() || f; }
+  function norm(x) { return String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+  function money(n) { return n == null ? '' : (cfg.currencySymbol || '$') + Number(n).toFixed(Number(n) % 1 ? 2 : 0); }
+
+  /* ---------- cities: name, region, IANA time zone, latitude ---------- */
+  var IDX = null;
+  function cities() {
+    if (!IDX && window.OM_CITIES) IDX = window.OM_CITIES.map(function (r) { return { n: norm(r[0]), r: norm(r[1]), name: r[0], region: r[1], tz: r[2], lat: r[3] }; });
+    return IDX;
+  }
+  function findCity(q) {
+    var idx = cities(), parts = String(q || '').split(','), name = norm(parts[0]), rest = norm(parts.slice(1).join(','));
+    if (!idx || !name) return null;
+    var hits = idx.filter(function (c) { return c.n === name; });
+    if (!hits.length) return null;
+    if (rest) for (var i = 0; i < hits.length; i++) if (hits[i].r.indexOf(rest) !== -1 || rest.indexOf(hits[i].r) !== -1) return hits[i];
+    return hits[0];
+  }
+  function suggest(q) {
+    var idx = cities(), name = norm(String(q || '').split(',')[0]), out = [];
+    if (!idx || name.length < 2) return out;
+    for (var i = 0; i < idx.length && out.length < 8; i++) if (idx[i].n.indexOf(name) === 0) out.push(idx[i].name + ', ' + idx[i].region);
+    return out;
+  }
+  function hint(q) {
+    var c = findCity(q);
+    if (c) return { text: c.name + ', ' + c.region + ' · ' + (c.lat < 0 ? 'southern' : 'northern') + ' hemisphere', cls: 'ok' };
+    if (!String(q || '').trim()) return { text: 'Add a city so the moon matches its sky.', cls: '' };
+    return { text: "We couldn't find that city. Pick the nearest bigger city from the list.", cls: 'warn' };
+  }
+
+  /* ---------- time: a wall-clock time in a given IANA zone -> instant ---------- */
+  function zoned(y, mo, d, h, mi, tz) {
+    var fmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    function off(ms) { var p = {}; fmt.formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = +x.value; }); return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - ms; }
+    var wall = Date.UTC(y, mo - 1, d, h, mi), t = wall - off(wall);
+    return new Date(wall - off(t));
+  }
+
+  /* ---------- the moon, from Astronomy Engine (checked against NASA JPL data) ---------- */
+  function moon(iso, hhmm, place) {
+    var unknownTime = !hhmm;
+    var p = String(iso || '').split('-').map(Number), tm = String(hhmm || '12:00').split(':').map(Number);
+    var y = p[0] || 2020, mo = p[1] || 1, d = p[2] || 1, h = isNaN(tm[0]) ? 12 : tm[0], mi = tm[1] || 0;
+    var c = findCity(place);
+    function at(hh, mm) { try { return c ? zoned(y, mo, d, hh, mm, c.tz) : new Date(y, mo - 1, d, hh, mm); } catch (e) { return new Date(y, mo - 1, d, hh, mm); } }
+    var t = at(h, mi), south = c ? c.lat < 0 : false, A = window.Astronomy;
+    var k = A.Illumination('Moon', t).phase_fraction, waxing = A.MoonPhase(t) < 180;
+    var litRight = waxing !== south, rx = (46 * Math.abs(2 * k - 1)).toFixed(2);
+    var term = k < 0.5 ? (litRight ? 0 : 1) : (litRight ? 1 : 0);
+    var path = 'M50,4 A46,46 0 0 ' + (litRight ? 1 : 0) + ' 50,96 A' + rx + ',46 0 0 ' + term + ' 50,4 Z';
+    var idx, name;
+    if (k < 0.03) { idx = 0; name = 'new moon'; }
+    else if (k > 0.97) { idx = 4; name = 'full moon'; }
+    else if (Math.abs(k - 0.5) < 0.05) { idx = waxing ? 2 : 6; name = waxing ? 'first quarter moon' : 'last quarter moon'; }
+    else { idx = waxing ? (k < 0.5 ? 1 : 3) : (k > 0.5 ? 5 : 7); name = (waxing ? 'waxing ' : 'waning ') + (k < 0.5 ? 'crescent' : 'gibbous moon'); }
+    var moonLon = A.EclipticGeoMoon(t).lon, sunLon = A.SunPosition(t).elon, cusp = null;
+    if (unknownTime) {
+      var s0 = Math.floor(A.EclipticGeoMoon(at(0, 0)).lon / 30) % 12, s1 = Math.floor(A.EclipticGeoMoon(at(23, 59)).lon / 30) % 12;
+      if (s0 !== s1) cusp = [s0, s1];
+    }
+    return {
+      d: path, name: name, idx: idx, south: south, pct: Math.round(k * 100),
+      date: new Date(Date.UTC(y, mo - 1, d)).toLocaleDateString('en-CA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }),
+      place: c ? c.name : String(place || '').split(',')[0].trim(),
+      moonSign: Math.floor(moonLon / 30) % 12, sunSign: Math.floor(sunLon / 30) % 12, cusp: cusp
+    };
+  }
+  function build(o) {
+    var A = moon(o.a, o.ta, o.pa), B = moon(o.b, o.tb, o.pb), C = moon(o.c, o.t || '21:00', o.city);
+    return {
+      A: A, B: B, C: C, n1: first(o.n1, 'You'), n2: first(o.n2, 'Him'), city: first(C.place, 'Where you met'),
+      cols: [
+        { m: A, w: '27%', label: first(o.n1, 'You'), sub: A.date + (A.place ? '\n' + A.place : '') },
+        { m: C, w: '38%', label: 'The night we met', sub: C.date },
+        { m: B, w: '27%', label: first(o.n2, 'Him'), sub: B.date + (B.place ? '\n' + B.place : '') }
+      ]
+    };
+  }
+
+  /* ---------- rendering ---------- */
+  var THEMES = {
+    midnight: { name: 'Midnight', swatch: '#1E2A4A', frame: '#EAE2D3', bg: '#141B2D', border: '#2A3452', gold: '#D9BE86', text: '#F3EBDD', muted: '#B9B2A3', earth: 0.16 },
+    ivory: { name: 'Ivory', swatch: '#F3EBDD', frame: '#3A332B', bg: '#F5EEE2', border: '#E0D5C3', gold: '#7A5B24', text: '#141B2D', muted: '#5B6070', earth: 0.3 },
+    dusk: { name: 'Dusk', swatch: '#3B2F4A', frame: '#EAE2D3', bg: '#3B2F4A', border: '#4E4060', gold: '#E2C9A0', text: '#F3EBDD', muted: '#CFC3D6', earth: 0.18 }
+  };
+  function moonSVG(m, id, earth, hidden) {
+    if (hidden) return '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-width=".8" stroke-dasharray="3 4"/></svg>';
+    var rot = m.south ? 'rotate(180 50 50)' : 'rotate(0 50 50)';
+    return '<svg viewBox="0 0 100 100" role="img" aria-label="' + esc(m.name) + '">' +
+      '<defs><filter id="' + id + 'b" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.2"/></filter>' +
+      '<mask id="' + id + 'm" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><path d="' + m.d + '" fill="#fff" filter="url(#' + id + 'b)"/></mask></defs>' +
+      '<image href="' + TEX + '" x="4" y="4" width="92" height="92" opacity="' + earth + '" transform="' + rot + '"/>' +
+      '<g mask="url(#' + id + 'm)"><image href="' + TEX + '" x="4" y="4" width="92" height="92" transform="' + rot + '"/></g></svg>';
+  }
+  function renderPrint(el, data, theme, words, revealed, idp) {
+    var th = THEMES[theme] || THEMES.midnight;
+    var frame = el.closest('.frame');
+    if (frame) frame.style.background = th.frame;
+    el.style.background = th.bg; el.style.borderColor = th.border; el.style.color = th.gold;
+    el.innerHTML =
+      '<div class="names" style="color:' + th.gold + '">' + esc(data.n1) + ' &amp; ' + esc(data.n2) + '</div>' +
+      '<div class="moons">' + data.cols.map(function (c, i) {
+        return '<div class="moon-col" style="width:' + c.w + '">' + moonSVG(c.m, idp + i, th.earth, !revealed) +
+          '<div class="label" style="color:' + th.gold + '">' + esc(c.label) + '</div>' +
+          '<div class="sub" style="color:' + th.muted + '">' + esc(c.sub).replace(/\n/g, '<br>') + '</div></div>';
+      }).join('') + '</div>' +
+      '<div class="line" style="color:' + th.text + '">' + esc(first(words, 'Two moons. Then ours.')) + '</div>' +
+      '<div class="place" style="color:' + th.muted + '">' + esc(data.city) + '</div>';
+  }
+
+  /* ---------- the relationship moon reading ---------- */
+  var SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
+  var ELEMENTS = ['fire', 'earth', 'air', 'water'];
+  var MOON_IN = [
+    'Feelings arrive fast and honest here. This moon needs passion, directness and a partner who can keep up.',
+    'Love is slow, sensual and built to last. This moon needs steadiness, touch and the quiet comfort of routine.',
+    'The heart speaks through words. This moon needs conversation, curiosity and someone who still makes it laugh.',
+    'The moon is at home in Cancer, and so is love. This moon needs closeness, care and a place that feels safe.',
+    'The heart is generous and warm. This moon needs to be adored out loud, and gives the same in return.',
+    'Love shows up as care in the details. This moon needs thoughtfulness, calm and to feel useful to the people it loves.',
+    'The heart seeks harmony. This moon needs fairness, beauty and a true partner rather than a project.',
+    'Feelings run deep and private. This moon needs trust, loyalty and an all-in kind of love.',
+    'The heart needs room to roam. This moon needs freedom, adventure and someone to explore the world with.',
+    'Love is shown through commitment. This moon needs reliability, respect and a future worth building.',
+    'The heart is a best friend first. This moon needs space to be itself and a love that feels like true friendship.',
+    'The heart is tender and intuitive. This moon needs gentleness, romance and someone who understands without words.'
+  ];
+  var TRAIT = [
+    'a natural dreamer, who sees what could be long before anyone else does',
+    'hopeful and quietly brave, someone who keeps going on faith alone',
+    'the one who acts, who makes the call, books the trip and says it first',
+    'a careful heart that keeps polishing what it loves until it shines',
+    'all heart and no hiding, someone who feels everything and lights up a room',
+    'a natural giver, generous with time, wisdom and second chances',
+    'brave enough to let go of what no longer fits, and to choose again',
+    'an old soul, gentle and intuitive, who knows things before they are said'
+  ];
+  var ELEMENT_PAIR = {
+    'fire+fire': 'Two fire moons: your feelings burn bright and fast, and life together is rarely dull.',
+    'earth+earth': 'Two earth moons: you both show love by showing up, and together you build something solid.',
+    'air+air': "Two air moons: you are each other's favourite conversation, and you understand how the other thinks.",
+    'water+water': "Two water moons: you feel each other's moods before a word is said.",
+    'air+fire': 'Fire and air: one of you sparks, the other fans the flame. You lift each other up.',
+    'earth+water': 'Earth and water: one of you grounds, the other nourishes. Together you make things grow.',
+    'earth+fire': 'Fire and earth: one of you leaps, the other steadies. When you meet in the middle, it lasts.',
+    'fire+water': 'Fire and water: passion meets depth. It asks for patience, and it is never shallow.',
+    'air+earth': 'Air and earth: ideas meet action. One of you dreams it, the other makes it real.',
+    'air+water': 'Air and water: head meets heart. You teach each other to think and to feel.'
+  };
+  var MOON_ASPECT = {
+    conjunction: 'Your moons share the same sign, one of the strongest bonds in relationship astrology. You need the same things, and you feel at home with each other.',
+    neighbour: 'Your moons sit in neighbouring signs: two different temperaments side by side, each showing the other a new way to feel.',
+    sextile: 'Your moons form a sextile, a friendly and easy link. Your emotional rhythms fit naturally, and kindness comes easily.',
+    square: 'Your moons form a square: you need different things, and that friction keeps you growing. Couples with this link come to know each other deeply.',
+    trine: 'Your moons form a trine, one of the most harmonious links two people can share. Being together feels natural.',
+    quincunx: 'Your moons form a quincunx, an unusual angle that asks you to adjust to each other. It is the kind of bond that keeps surprising you.',
+    opposition: 'Your moons sit opposite each other, the magnetic pull of opposites. Each of you holds what the other is missing.'
+  };
+  var ADVICE = {
+    conjunction: "Your moons ask you to keep choosing each other's comfort, and to leave room for each other to change.",
+    neighbour: 'Your moons ask you to stay curious about how the other one feels.',
+    sextile: 'Your moons ask you to keep the friendship at the heart of it: small kindnesses, often.',
+    square: 'Your moons ask for patience. When you need different things, say so, and meet in the middle.',
+    trine: 'Your moons ask you not to take the ease for granted. Keep surprising each other.',
+    quincunx: 'Your moons ask for curiosity: keep asking, keep listening.',
+    opposition: 'Your moons ask you to keep learning from the ways you are different.'
+  };
+  var MET = [
+    'A love that began at a new moon is a beginning in the purest sense: a blank sky, and everything still to be written.',
+    'A love that began under a waxing crescent is a love that grows, small and certain at first and brighter every night.',
+    'A love that began at the first quarter was a decision: a moment when two people chose to step forward.',
+    'A love that began under a waxing gibbous was almost ready, as if everything had been building towards that night.',
+    'A love that began under a full moon began in full light, with nothing hidden and everything felt at once.',
+    'A love that began under a waning gibbous began with generosity: two people with something to give.',
+    'A love that began at the last quarter was a turning point, the night an old chapter closed and a new one opened.',
+    'A love that began under a waning crescent arrived quietly, right when you were both ready to rest in someone.'
+  ];
+  var MET_SIGN = [
+    'With the moon in Aries, it started with a spark: bold, quick and impossible to ignore.',
+    'With the moon in Taurus, it was built to last: steady, tender and loyal.',
+    "With the moon in Gemini, it started with conversation, and you still haven't run out of things to say.",
+    'With the moon in Cancer, it felt like coming home.',
+    'With the moon in Leo, it was made to be celebrated: warm, playful and proud.',
+    'With the moon in Virgo, love lives in the small things: the coffee made just right, the details remembered.',
+    'With the moon in Libra, it is a partnership in the truest sense: balanced, beautiful and kind.',
+    'With the moon in Scorpio, it runs deep: intense, private and all in.',
+    "With the moon in Sagittarius, it is an adventure: two people who make each other's world bigger.",
+    'With the moon in Capricorn, it is the long-game kind of love, the kind that builds a life.',
+    'With the moon in Aquarius, you were friends first, and you are a little unlike anyone else.',
+    'With the moon in Pisces, it is tender and a little magical, the kind of love that feels written in the stars.'
+  ];
+  function signAspect(i, j) { var df = Math.abs(i - j) % 12, d = Math.min(df, 12 - df); return ['conjunction', 'neighbour', 'sextile', 'square', 'trine', 'quincunx', 'opposition'][d]; }
+  function art(w) { return /^[AEIOU]/.test(w) ? 'an ' : 'a '; }
+  function reading(o, b) {
+    var A = b.A, B = b.B, C = b.C, n1 = b.n1, n2 = b.n2;
+    function person(m) {
+      var p = art(SIGNS[m.sunSign]) + SIGNS[m.sunSign] + ' born' + (m.place ? ' in ' + m.place : '') + ' under ' + art(m.name) + m.name +
+        ', with the Moon in ' + SIGNS[m.moonSign] + ': ' + TRAIT[m.idx] + '. ' + MOON_IN[m.moonSign];
+      p = p.charAt(0).toUpperCase() + p.slice(1);
+      if (m.cusp) p += ' (The Moon moved from ' + SIGNS[m.cusp[0]] + ' into ' + SIGNS[m.cusp[1]] + ' that day. Add a birth time to be sure.)';
+      return p;
+    }
+    function sm(xn, xm, yn, ym) {
+      var a = signAspect(xm.sunSign, ym.moonSign);
+      if (a === 'conjunction') return xn + "'s Sun shares a sign with " + yn + "'s Moon, a classic sign of lasting partnership: " + xn + ' lights up exactly what ' + yn + ' needs.';
+      if (a === 'trine' || a === 'sextile') return xn + "'s Sun is in harmony with " + yn + "'s Moon, so " + xn + ' naturally makes ' + yn + ' feel understood.';
+      if (a === 'opposition') return xn + "'s Sun faces " + yn + "'s Moon across the sky, a traditional marriage link: opposite, complementary and drawn together.";
+      if (a === 'square') return xn + "'s Sun and " + yn + "'s Moon form a square, a spark that keeps things alive and asks for patience.";
+      return '';
+    }
+    var ma = signAspect(A.moonSign, B.moonSign);
+    var els = [ELEMENTS[A.moonSign % 4], ELEMENTS[B.moonSign % 4]].sort().join('+');
+    var cross = [sm(n1, A, n2, B), sm(n2, B, n1, A)].filter(Boolean);
+    var met = 'On ' + C.date + (C.place ? ' in ' + C.place : '') + ', it was ' + art(C.name) + C.name + ' in ' + SIGNS[C.moonSign] + '. ' + MET[C.idx] + ' ' + MET_SIGN[C.moonSign];
+    if (C.moonSign === A.moonSign || C.moonSign === B.moonSign) met += ' That night the moon was passing through ' + (C.moonSign === A.moonSign ? n1 : n2) + "'s Moon sign. In relationship astrology, that is a meeting the heart recognises.";
+    return [
+      { h: n1 + "'s moon", p: person(A) },
+      { h: n2 + "'s moon", p: person(B) },
+      { h: 'How your moons meet', p: 'Moon in ' + SIGNS[A.moonSign] + ', Moon in ' + SIGNS[B.moonSign] + '. ' + ELEMENT_PAIR[els] + ' ' + MOON_ASPECT[ma] },
+      { h: 'Sun and moon', p: cross.length ? cross.join(' ') : 'Your Suns and Moons form no classic link, so your bond is written in your moons alone, which makes it all the more yours.' },
+      { h: 'The night it began', p: met },
+      { h: 'What your moons ask of you', p: ADVICE[ma] }
+    ];
+  }
+
+  /* ---------- page wiring ---------- */
+  var state = { theme: 'midnight', format: 'framed', card: true, revealed: false };
+  var FORMATS = { poster: 'Poster', framed: 'Framed poster', canvas: 'Canvas' };
+  var FIELDS = ['n1', 'a', 'ta', 'pa', 'n2', 'b', 'tb', 'pb', 'c', 't', 'city', 'words'];
+  function values() { var o = {}; FIELDS.forEach(function (f) { var e = $(f); o[f] = e ? e.value : ''; }); return o; }
+
+  function stars(svg, n, w, h, seed, rmin, rmax, op) {
+    var x = seed, d = '';
+    function rnd() { x = (x * 16807) % 2147483647; return x / 2147483647; }
+    for (var i = 0; i < n; i++) {
+      var cx = (rnd() * w).toFixed(1), cy = (rnd() * h).toFixed(1), r = (rmin + rnd() * (rmax - rmin)).toFixed(2);
+      d += 'M' + cx + ' ' + cy + ' m-' + r + ' 0 a' + r + ' ' + r + ' 0 1 0 ' + (2 * r).toFixed(2) + ' 0 a' + r + ' ' + r + ' 0 1 0 -' + (2 * r).toFixed(2) + ' 0 ';
+    }
+    var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d); p.setAttribute('fill', '#F3EBDD'); p.setAttribute('opacity', op);
+    svg.appendChild(p);
+  }
+
+  function update() {
+    var o = values(), b = build(o);
+    renderPrint($('preview-print'), b, state.theme, o.words, state.revealed, 'pv');
+    ['pa', 'pb', 'city'].forEach(function (k) {
+      var h = hint(o[k]), el = $('hint-' + k); el.textContent = h.text; el.className = 'hint ' + h.cls;
+      var dl = $('dl-' + k); dl.innerHTML = suggest(o[k]).map(function (s) { return '<option value="' + esc(s) + '"></option>'; }).join('');
+    });
+    $('words-left').textContent = (40 - String(o.words || '').length) + ' characters left';
+    $('theme-name').textContent = THEMES[state.theme].name;
+    document.querySelectorAll('#swatches button').forEach(function (btn) { btn.setAttribute('aria-pressed', String(btn.dataset.theme === state.theme)); });
+    document.querySelectorAll('#formats button').forEach(function (btn) { btn.setAttribute('aria-pressed', String(btn.dataset.format === state.format)); });
+    var card = $('card-toggle');
+    card.setAttribute('aria-pressed', String(state.card));
+    card.querySelector('.label').textContent = state.card ? 'Included: printed moon reading card' : 'Add the printed moon reading card';
+    card.querySelector('.state').textContent = state.card ? 'Yes' : 'No';
+    $('checkout').textContent = 'Checkout · ' + FORMATS[state.format] + ' →';
+    if (state.revealed) {
+      $('preview-caption').hidden = false;
+      $('preview-caption').textContent = 'Born under a ' + b.A.name + ' and a ' + b.B.name + '. Met under a ' + b.C.name + '.';
+      var secs = reading(o, b);
+      $('reading-body').innerHTML = secs.map(function (s) { return '<div class="sec"><div class="sec-h">' + esc(s.h) + '</div><p>' + esc(s.p) + '</p></div>'; }).join('');
+    }
+  }
+
+  function initPrices() {
+    var P = cfg.prices || {};
+    document.querySelectorAll('[data-price]').forEach(function (n) { var v = P[n.dataset.price]; n.textContent = v == null ? '' : money(v); n.hidden = v == null; });
+  }
+
+  function initGallery() {
+    var main = $('gallery'); if (!main) return;
+    var thumbs = document.querySelectorAll('.thumbs button');
+    thumbs.forEach(function (t) {
+      t.addEventListener('click', function () {
+        var i = t.dataset.slide;
+        main.querySelectorAll('[data-slide]').forEach(function (s) { s.hidden = s.dataset.slide !== i; });
+        thumbs.forEach(function (x) { x.setAttribute('aria-current', String(x === t)); });
+      });
+    });
+    var hero = { a: '1994-06-12', ta: '', pa: 'Adelaide, Australia', b: '1992-09-03', tb: '', pb: 'Toronto, Canada', c: '2019-11-22', t: '21:00', city: 'Montréal, Canada', n1: 'Amanda', n2: 'Josh' };
+    renderPrint($('hero-print'), build(hero), 'midnight', 'Two moons. Then ours.', true, 'hp');
+  }
+
+  function init() {
+    if (!$('builder')) return;
+    var sky = $('builder-stars'), lastW = 0;
+    function paintSky() {
+      var box = sky.parentNode.getBoundingClientRect(), w = Math.round(box.width), h = Math.round(box.height);
+      if (!w || !h || Math.abs(w - lastW) < 40 && sky.childNodes.length && sky.dataset.h == h) return;
+      lastW = w; sky.dataset.h = h;
+      sky.setAttribute('viewBox', '0 0 ' + w + ' ' + h); sky.setAttribute('preserveAspectRatio', 'none');
+      while (sky.firstChild) sky.removeChild(sky.firstChild);
+      var area = w * h;
+      stars(sky, Math.round(area / 6500), w, h, 5, 0.6, 1.1, 0.3); stars(sky, Math.round(area / 45000), w, h, 53, 1.1, 1.7, 0.6);
+    }
+    var skyTimer; window.addEventListener('resize', function () { clearTimeout(skyTimer); skyTimer = setTimeout(paintSky, 200); });
+    initGallery(); initPrices();
+    FIELDS.forEach(function (f) { var e = $(f); if (e) e.addEventListener('input', function () { $('checkout-status').hidden = true; update(); }); });
+    $('reveal').addEventListener('click', function () {
+      var o = values();
+      if (!o.a || !o.b || !o.c) { $('reveal-error').hidden = false; return; }
+      $('reveal-error').hidden = true;
+      state.revealed = true;
+      $('reveal-block').hidden = true; $('step2').hidden = false; $('reading').hidden = false;
+      update(); paintSky();
+      var pc = document.querySelector('.preview-col').getBoundingClientRect();
+      if (pc.top > window.innerHeight * 0.6 || pc.bottom < 0) document.querySelector('.preview-col').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (window.omTrack) window.omTrack('ViewContent', { content_name: 'Three Moons print' });
+    });
+    document.querySelectorAll('#swatches button').forEach(function (btn) { btn.addEventListener('click', function () { state.theme = btn.dataset.theme; update(); }); });
+    document.querySelectorAll('#formats button').forEach(function (btn) { btn.addEventListener('click', function () { state.format = btn.dataset.format; update(); }); });
+    $('card-toggle').addEventListener('click', function () { state.card = !state.card; update(); });
+    $('checkout').addEventListener('click', checkout);
+    update(); paintSky();
+  }
+
+  function checkout() {
+    var o = values(), b = build(o), btn = $('checkout'), status = $('checkout-status');
+    var payload = {
+      format: state.format, theme: state.theme, card: state.card, words: first(o.words, 'Two moons. Then ours.'),
+      n1: b.n1, n2: b.n2, a: o.a, ta: o.ta, pa: o.pa, b: o.b, tb: o.tb, pb: o.pb, c: o.c, t: o.t, city: o.city,
+      phases: [b.A.name, b.C.name, b.B.name].join(' | ')
+    };
+    btn.disabled = true; status.hidden = false; status.textContent = 'Opening secure checkout…';
+    if (window.omTrack) window.omTrack('InitiateCheckout', { content_name: 'Three Moons print' });
+    fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (res.ok && res.j.url) { window.location.href = res.j.url; return; }
+        throw new Error(res.j && res.j.error);
+      })
+      .catch(function () {
+        btn.disabled = false;
+        status.innerHTML = "Online checkout isn't open just yet. Email us at <a href=\"mailto:" + esc(cfg.email) + '">' + esc(cfg.email) + '</a> and we’ll take your order personally.';
+      });
+  }
+
+  function start() {
+    if (window.Astronomy && window.OM_CITIES) init();
+    else window.addEventListener('load', init, { once: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

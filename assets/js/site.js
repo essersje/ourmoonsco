@@ -1,0 +1,99 @@
+/* Our Moons — shared behaviour: cookie consent, privacy choices, footer year. */
+(function () {
+  'use strict';
+  var KEY = 'om_consent_v1';
+  var cfg = window.OM_CONFIG || {};
+  var gpc = navigator.globalPrivacyControl === true;
+
+  function read() {
+    try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; }
+  }
+  function save(c) {
+    var rec = { analytics: !!c.analytics, marketing: !!c.marketing && !gpc, ts: new Date().toISOString(), gpc: gpc };
+    try { localStorage.setItem(KEY, JSON.stringify(rec)); } catch (e) {}
+    apply(rec);
+    document.dispatchEvent(new CustomEvent('om:consent', { detail: rec }));
+    return rec;
+  }
+
+  var pixelLoaded = false;
+  function loadPixel() {
+    if (pixelLoaded || !cfg.metaPixelId) return;
+    pixelLoaded = true;
+    /* Meta Pixel base code, loaded only with marketing consent. */
+    !function (f, b, e, v, n, t, s) {
+      if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+      if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = [];
+      t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
+    }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+    window.fbq('init', cfg.metaPixelId);
+    window.fbq('track', 'PageView');
+  }
+  function apply(rec) { if (rec && rec.marketing && !gpc) loadPixel(); }
+
+  /* Public helper so other scripts can fire marketing events only when allowed. */
+  window.omTrack = function (event, data) {
+    var rec = read();
+    if (rec && rec.marketing && !gpc && window.fbq) window.fbq('track', event, data || {});
+  };
+
+  function el(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
+
+  var banner, dialog;
+  function hideBanner() { if (banner) { banner.remove(); banner = null; } }
+  function showBanner() {
+    if (banner) return;
+    banner = el(
+      '<section class="cookie-banner" role="region" aria-label="Cookie choices">' +
+      '<p>We use essential storage to run this site. With your permission we also use marketing cookies to measure our ads. ' +
+      (gpc ? 'Your browser sends a Global Privacy Control signal, so marketing cookies stay off. ' : '') +
+      '<a href="/cookies">Cookie policy</a></p>' +
+      '<div class="actions">' +
+      '<button type="button" class="btn ghost" data-act="prefs">Preferences</button>' +
+      '<button type="button" class="btn ghost" data-act="reject">Reject non-essential</button>' +
+      '<button type="button" class="btn" data-act="accept">Accept all</button>' +
+      '</div></section>');
+    banner.addEventListener('click', function (e) {
+      var act = e.target.getAttribute && e.target.getAttribute('data-act');
+      if (act === 'accept') { save({ analytics: true, marketing: true }); hideBanner(); }
+      if (act === 'reject') { save({ analytics: false, marketing: false }); hideBanner(); }
+      if (act === 'prefs') openPrefs();
+    });
+    document.body.appendChild(banner);
+  }
+  function openPrefs() {
+    var rec = read() || { analytics: false, marketing: false };
+    if (!dialog) {
+      dialog = el(
+        '<dialog class="cookie-dialog" aria-labelledby="cookie-title"><form method="dialog">' +
+        '<h2 id="cookie-title">Cookie preferences</h2>' +
+        '<p class="small">Choose what we may use. You can change this any time from "Cookie settings" at the bottom of every page.</p>' +
+        '<label class="cookie-opt"><input type="checkbox" checked disabled><div><strong>Essential</strong><span>Remembers your choices and keeps checkout secure. Always on.</span></div></label>' +
+        '<label class="cookie-opt"><input type="checkbox" name="analytics"><div><strong>Analytics</strong><span>Helps us understand how the site is used. We don’t run any analytics cookies at the moment.</span></div></label>' +
+        '<label class="cookie-opt"><input type="checkbox" name="marketing"><div><strong>Marketing</strong><span>Lets Meta (Facebook and Instagram) measure our ads.' + (gpc ? ' Off because your browser sends a Global Privacy Control signal.' : '') + '</span></div></label>' +
+        '<div class="actions"><button type="button" class="btn ghost" data-act="reject">Reject non-essential</button><button type="submit" class="btn" value="save">Save choices</button></div>' +
+        '</form></dialog>');
+      document.body.appendChild(dialog);
+      dialog.querySelector('[data-act="reject"]').addEventListener('click', function () { save({ analytics: false, marketing: false }); hideBanner(); dialog.close(); });
+      dialog.addEventListener('close', function () {
+        if (dialog.returnValue === 'save') {
+          save({ analytics: dialog.querySelector('[name=analytics]').checked, marketing: dialog.querySelector('[name=marketing]').checked });
+          hideBanner();
+        }
+      });
+    }
+    dialog.returnValue = '';
+    dialog.querySelector('[name=analytics]').checked = !!rec.analytics;
+    var mk = dialog.querySelector('[name=marketing]');
+    mk.checked = !!rec.marketing && !gpc; mk.disabled = gpc;
+    if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var rec = read();
+    if (rec) apply(rec); else showBanner();
+    document.querySelectorAll('[data-cookie-settings]').forEach(function (b) { b.addEventListener('click', openPrefs); });
+    document.querySelectorAll('[data-year]').forEach(function (n) { n.textContent = new Date().getFullYear(); });
+    document.querySelectorAll('[data-email]').forEach(function (n) { n.textContent = cfg.email; if (n.tagName === 'A') n.href = 'mailto:' + cfg.email; });
+  });
+})();

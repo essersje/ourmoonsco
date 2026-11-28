@@ -1,0 +1,6 @@
+{
+  "name": "ourmoonsco",
+  "private": true,
+  "description": "Our Moons: the Three Moons personalised print shop.",
+  "engines": { "node": "22.x" }
+}
