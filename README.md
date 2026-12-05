@@ -65,6 +65,16 @@ Search the HTML for `class="todo"` and fill in:
 
 Also: replace the AI product photos with photos of the real print, and consider a French version of the site for Québec customers.
 
+## The moon quiz (`/quiz`)
+
+`quiz.html` and `assets/js/quiz.js`: an ad landing page that asks one question per screen, with a bridging page after questions 3, 6 and 8, then shows a personal result: couple type, how rare it is, full moons together, and the print itself, drawn by the same code as the sales page. "Choose size & frame" saves the design and a framed print selection (medium, or large for "for our home") and opens `/customize`. Edit links and saved-design emails go back to `/for-us`.
+
+- Copy comes from the "Our Moons Quiz Funnel Copy" doc. Questions, result texts and rarity maths all live at the top of `quiz.js`.
+- Rarity figures come from how often each phase name on the print occurs (`P` in `quiz.js`, measured with Astronomy Engine using the same thresholds as `builder.js`). If those thresholds change, measure again.
+- Quiz length for ad tests: `/quiz` (all questions), `/quiz?length=medium`, `/quiz?length=short`.
+- The email step appears only once email is set up (same check as "Email me my moons").
+- Answers are kept for the browser tab (sessionStorage), so a refresh doesn't lose them.
+
 ## Local preview
 
 Any static server works, for example `npx serve .` (the `/api` function only runs on Vercel or with `vercel dev`).
@@ -94,5 +104,6 @@ The holiday cut-off date lives in `assets/js/config.js` (`holiday`), and the hol
 | `/` (also `/for-him`) | Women buying for him (`index.html`, the source page) |
 | `/for-her` | Men buying for her |
 | `/for-us` | Gender-neutral: any couple, or a couple buying for their home |
+| `/quiz` | The moon quiz: any couple, gift or home (see above) |
 
 `for-her.html` and `for-us.html` are generated from `index.html`. After editing `index.html`, run `python3 scripts/landing-variants.py` to rebuild them; the script stops if a piece of copy it swaps has changed. Each page tells the moon creator who the gift is for (`data-partner`) and where to send people back to (`data-page`), so checkout, saved-design emails and "Edit" links return to the same page.

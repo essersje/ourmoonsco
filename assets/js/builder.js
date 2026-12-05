@@ -655,7 +655,7 @@
     update(); paintSky();
   }
 
-  window.OMMoons = { build: build, printSVG: printSVG, PRINT_THEMES: PRINT_THEMES, stats: stats, usesMiles: usesMiles, statsLine: statsLine, renderPrint: renderPrint, reading: reading, THEMES: THEMES, esc: esc, first: first, DESIGN_KEY: DESIGN_KEY, loadDesign: loadDesign, saveDesign: saveDesign };
+  window.OMMoons = { TRAIT: TRAIT, suggest: suggest, hint: hint, build: build, printSVG: printSVG, PRINT_THEMES: PRINT_THEMES, stats: stats, usesMiles: usesMiles, statsLine: statsLine, renderPrint: renderPrint, reading: reading, THEMES: THEMES, esc: esc, first: first, DESIGN_KEY: DESIGN_KEY, loadDesign: loadDesign, saveDesign: saveDesign };
 
   function start() {
     if (window.Astronomy && window.OM_CITIES) init();
