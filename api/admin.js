@@ -52,6 +52,33 @@ module.exports = async (req, res) => {
   if (crypto.createHash('sha256').update(token).digest('hex') !== ADMIN_HASH) return res.status(404).send('Not found');
   const country = COUNTRIES[(url.searchParams.get('country') || 'US').toUpperCase()] ? (url.searchParams.get('country') || 'US').toUpperCase() : 'US';
   const origin = (req.headers['x-forwarded-proto'] || 'https') + '://' + req.headers.host;
+
+  // /api/admin?token=...&country=US&shipping=json  Every Gelato shipping method (standard and express)
+  // for one product per format and size, as JSON. Used to set the Express shipping prices in catalog.js.
+  if (url.searchParams.get('shipping') === 'json') {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const out = { country, live_orders: process.env.GELATO_ORDER_TYPE === 'order', quotes: {} };
+      const picks = [];
+      for (const size of Object.keys(C.sizes)) {
+        picks.push({ format: 'framed', size, frame: 'natural', paper: 'premium' }, { format: 'poster', size, paper: 'premium' }, { format: 'canvas', size, depth: 'slim' });
+      }
+      await withTimeout(gelato.catalogs(), 40000);
+      await Promise.all(picks.map(async (sel) => {
+        const r = await gelato.resolve(sel);
+        const k = sel.format + ':' + sel.size;
+        if (!r.productUid) { out.quotes[k] = { error: 'no product' }; return; }
+        const [q, price] = await Promise.all([
+          withTimeout(gelato.shippingQuote(r.productUid, country, origin + '/assets/img/sideboard.jpg'), 25000).catch((e) => ({ error: e.message })),
+          withTimeout(gelato.productPrice(r.productUid, country), 15000).catch((e) => ({ error: e.message }))
+        ]);
+        out.quotes[k] = { productUid: r.productUid, productPrice: price && price.price, fulfillmentCountry: q.fulfillmentCountry, methods: q.methods, error: q.error };
+      }));
+      return res.status(200).json(out);
+    } catch (e) {
+      return res.status(500).json({ error: e.message });
+    }
+  }
   const sampleFile = origin + '/assets/img/sideboard.jpg';
   const started = Date.now();
 
