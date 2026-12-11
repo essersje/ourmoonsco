@@ -78,8 +78,11 @@ var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n
   function ttParams(data) {
     var p = product() || { id: 'three-moons-print' };
     var value = data && typeof data.value === 'number' ? data.value : p.value;
-    var out = { contents: [{ content_id: p.id, content_type: 'product', content_name: 'Three Moons print' }], currency: 'USD' };
-    if (typeof value === 'number' && isFinite(value)) out.value = value;
+    var out = {
+      contents: [{ content_id: p.id, content_type: 'product', content_name: 'Three Moons print', quantity: 1 }],
+      content_id: p.id, content_type: 'product', content_name: 'Three Moons print', quantity: 1, currency: 'USD'
+    };
+    if (typeof value === 'number' && isFinite(value)) { out.value = value; out.contents[0].price = value; out.price = value; }
     return out;
   }
 

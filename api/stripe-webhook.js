@@ -118,6 +118,7 @@ module.exports = async (req, res) => {
     // TikTok Events API: the purchase, only for buyers who accepted marketing cookies.
     const md = session.metadata;
     if (md.tt_ok === '1' && tiktok.enabled()) {
+      const cid = [order.format || md.format, md.size].filter(Boolean).join('-') || 'three-moons-print';
       mail.push(tiktok.send({
         event: 'Purchase',
         eventId: session.id,
@@ -128,8 +129,8 @@ module.exports = async (req, res) => {
           currency: String(session.currency || 'usd').toUpperCase(),
           value: (session.amount_total || 0) / 100,
           order_id: session.id,
-          content_type: 'product',
-          contents: [{ content_id: [order.format || md.format, md.size].filter(Boolean).join('-'), content_type: 'product', content_name: 'Three Moons print', quantity: 1, price: (session.amount_subtotal || 0) / 100 }]
+          content_type: 'product', content_id: cid, content_name: 'Three Moons print', quantity: 1, price: (session.amount_subtotal || 0) / 100,
+          contents: [{ content_id: cid, content_type: 'product', content_name: 'Three Moons print', quantity: 1, price: (session.amount_subtotal || 0) / 100 }]
         }
       }).catch((e) => console.error('tiktok event', e.message)));
     }

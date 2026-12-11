@@ -20,8 +20,8 @@ module.exports = async (req, res) => {
         ip: String(req.headers['x-real-ip'] || '').trim() || undefined, ua: String(req.headers['user-agent'] || '').slice(0, 400) || undefined
       },
       properties: {
-        currency: 'USD', value: 129, order_id: id, content_type: 'product',
-        contents: [{ content_id: 'framed-A3', content_type: 'product', content_name: 'Three Moons print', quantity: 1, price: 119 }]
+        currency: 'USD', value: 129, order_id: id, content_type: 'product', content_id: 'framed-m', content_name: 'Three Moons print', quantity: 1, price: 119,
+        contents: [{ content_id: 'framed-m', content_type: 'product', content_name: 'Three Moons print', quantity: 1, price: 119 }]
       }
     });
     return res.status(200).json({ sent: true, event_id: id, tiktok: reply });
