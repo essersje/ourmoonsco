@@ -24,7 +24,7 @@ module.exports = async (req, res) => {
         contents: [{ content_id: 'framed-m', content_type: 'product', content_name: 'Three Moons print', quantity: 1, price: 119 }]
       }
     });
-    return res.status(200).json({ sent: true, event_id: id, tiktok: reply });
+    return res.status(200).json({ sent: true, event_id: id, pixel: tiktok.pixel(), test_event_code: String(process.env.TIKTOK_TEST_EVENT_CODE || '').trim(), tiktok: reply });
   } catch (e) {
     return res.status(502).json({ sent: false, error: e.message });
   }
