@@ -53,6 +53,12 @@
   function radio(name, value, checked, inner, extraClass) {
     return '<label class="opt ' + (extraClass || '') + '"><input type="radio" name="' + name + '" value="' + value + '"' + (checked ? ' checked' : '') + '><span class="opt-body">' + inner + '</span></label>';
   }
+  // Delivery times for the review step: Gelato's US order-to-door estimates, plus Express where offered.
+  function shipText(s) {
+    var std = C.express.standardDays[s.format], fast = C.express.days[s.format], ex = C.expressPrice(s);
+    return 'Printed in the US and delivered with tracking in ' + std[0] + '–' + std[1] + ' days from your order.' +
+      (ex != null ? ' <strong>Need it sooner?</strong> Choose Express shipping at checkout (' + C.money(ex) + '): ' + fast[0] + '–' + fast[1] + ' days.' : '');
+  }
   // Upgrade price, showing the regular price struck through during a holiday offer.
   function deal(o) { return C.addFor(o, sel.size, sel.format) < C.regularAdd(o, sel.size); }
   function addLabel(o) {
@@ -129,9 +135,9 @@
         '<div><span>Moon reading (PDF)</span><span>Our gift</span></div>' +
         '<div><span>Shipping</span><span>' + (ship ? C.money(ship) : 'Free') + '</span></div>' +
         '<div class="grand"><span>Total (USD)</span><span>' + C.money(sub + ship) + '</span></div>' +
-        (ship ? '<p class="nudge">Framed prints always ship free.' + (s.format !== 'framed' ? ' <button type="button" class="linkbtn" data-switch="framed">Switch to framed (' + C.money(C.printPrice(Object.assign({}, s, { format: 'framed', frame: null, paper: null, depth: null }))) + ')</button>' : '') + '</p>' : '<p class="nudge ok">You get free worldwide shipping.</p>') +
-        '<p class="small">Taxes and import duties, if any, are shown at checkout or charged by your country on delivery.</p></div>' +
-        '<p class="small">Made to order in 2–3 business days, then delivered in 7–10 business days. Please check every name, date and city: if you spot a typo after ordering, you have 12 hours to fix it, free. If anything arrives damaged or with a mistake on our side, we reprint it free. <a href="/returns">Returns &amp; refunds</a></p>' +
+        (ship ? '<p class="nudge">Framed prints always ship free.' + (s.format !== 'framed' ? ' <button type="button" class="linkbtn" data-switch="framed">Switch to framed (' + C.money(C.printPrice(Object.assign({}, s, { format: 'framed', frame: null, paper: null, depth: null }))) + ')</button>' : '') + '</p>' : '<p class="nudge ok">You get free US shipping.</p>') +
+        '<p class="small">Sales tax, if any, is shown at checkout. We ship to US addresses.</p></div>' +
+        '<p class="small">' + shipText(s) + ' Please check every name, date and city: if you spot a typo after ordering, you have 12 hours to fix it, free. If anything arrives damaged or with a mistake on our side, we reprint it free. <a href="/returns">Returns &amp; refunds</a></p>' +
         '<div class="card-preview" aria-label="Your moon reading"><div class="eyebrow">A gift from us: your moon reading</div>' +
         secs.slice(0, 2).map(function (s) { return '<div class="sec-h">' + esc(s.h) + '</div><p>' + esc(s.p) + '</p>'; }).join('') +
         '<p class="fade">…plus how your moons meet, your Sun and Moon, the night it began and what your moons ask of you. ' + C.reading.blurb + '</p></div>';

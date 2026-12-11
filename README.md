@@ -52,7 +52,7 @@ Vercel environment variables:
 | --- | --- |
 | `STRIPE_SECRET_KEY` | your Stripe secret key |
 | `GELATO_API_KEY` | your Gelato API key |
-| `GELATO_ORDER_TYPE` | leave unset (or `draft`) so orders wait in Gelato for your approval; set to `order` to send straight to production |
+| `GELATO_ORDER_TYPE` | leave unset (or `order`) so paid orders go straight to production; set to `draft` to make them wait in Gelato for your approval |
 | `SITE_URL` | optional, e.g. `https://ourmoonsco.vercel.app` |
 
 Check the product mapping any time at `/api/gelato-check?token=YOUR_ADMIN_TOKEN` (add `&attrs=1` for Gelato's raw attributes). `scripts/gelato-sync.mjs` saves the full catalog locally if you want to inspect it.
@@ -107,3 +107,13 @@ The holiday cut-off date lives in `assets/js/config.js` (`holiday`), and the hol
 | `/quiz` | The moon quiz: any couple, gift or home (see above) |
 
 `for-her.html` and `for-us.html` are generated from `index.html`. After editing `index.html`, run `python3 scripts/landing-variants.py` to rebuild them; the script stops if a piece of copy it swaps has changed. Each page tells the moon creator who the gift is for (`data-partner`) and where to send people back to (`data-page`), so checkout, saved-design emails and "Edit" links return to the same page.
+
+## Shipping (US only)
+
+- We ship to US addresses only (`shipsTo` in `assets/js/catalog.js`). Gelato prints in the US.
+- Checkout offers **Standard** (free over $99, otherwise $9.95) and, for framed prints and canvas, paid **Express**.
+- Express prices live in `catalog.js` (`express.price`); each one covers Gelato's extra express cost at a 50%+ margin.
+  `/api/admin?token=…&shipping=json` lists every Gelato US shipping method and price, and the admin cards show each option's margin with Express.
+- When a customer pays for Express, the webhook places the Gelato order with `shipmentMethodUid: "express"`. If Gelato has no express service for that address, it ships standard and refunds the difference automatically.
+- Delivery times on the site, at checkout and in emails are Gelato's US order-to-door estimates (`express.days`, `express.standardDays`). The shipping page (`shipping.html`) repeats the times and Express prices: update it if you change them.
+- Christmas deadlines: `holiday.cutoff` (standard) and `holiday.expressCutoff` in `assets/js/config.js`.

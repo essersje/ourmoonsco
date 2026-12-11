@@ -39,6 +39,19 @@
       slim: { name: 'Slim', blurb: 'About 2 cm deep, sits neatly against the wall.', add: 0, gelato: 'slim' },
       thick: { name: 'Thick', blurb: '4 cm deep, a bold gallery edge.', add: { s: 1500, m: 1500, l: 3500 }, gelato: 'thick' }
     },
+    /* Express shipping, US only. Prices come from Gelato's US quotes (/api/admin?token=…&shipping=json, Dec 2026):
+       each one covers Gelato's extra express cost (vs standard) at a 50%+ margin, so every order stays above 50%.
+       null = not offered: posters already arrive in 4–6 days by standard US shipping.
+       `days` / `standardDays` are calendar days from order to door (printing included), exactly as Gelato quotes them
+       for US addresses; checkout, the review step and the shipping page show them. */
+    shipsTo: ['US'],   // We ship to the United States only (printed and shipped in the US by Gelato).
+    express: {
+      countries: ['US'],
+      name: 'Express shipping',
+      price: { framed: { s: 3295, m: 3295, l: 7495 }, canvas: { s: 3795, m: 3795, l: 3795 }, poster: null },
+      days: { framed: [6, 7], canvas: [4, 5] },
+      standardDays: { framed: [7, 11], canvas: [6, 12], poster: [4, 6] }
+    },
     reading: { name: 'Your moon reading (PDF)', blurb: 'A beautifully designed PDF of your full relationship moon reading, ready to print or give. Our gift to you with every print, ready the moment you order.' },
     themes: { midnight: 'Midnight', ivory: 'Ivory', dusk: 'Dusk' }
   };
@@ -70,6 +83,11 @@
   };
   C.subtotal = function (sel) { return C.printPrice(sel); };
   C.shippingFor = function (subtotal) { return subtotal >= C.freeShippingThreshold ? 0 : C.shipping; };
+  /* Express shipping price for this print (cents), or null when Express isn't offered for it. */
+  C.expressPrice = function (sel) {
+    var s = C.normalise(sel), p = C.express && C.express.price[s.format];
+    return p && p[s.size] != null ? p[s.size] : null;
+  };
   C.fromPrice = function (format) { var z = C.formats[format].sizes; return Math.min(z.s, z.m, z.l); };
   /* A human description of the print, used on the page and in Stripe. */
   C.describe = function (sel) {

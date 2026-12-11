@@ -106,29 +106,31 @@
   function state(now) {
     if (!h) return null;
     now = now || new Date();
-    var cut = parse(h.cutoff), day = parse(h.day);
+    var cut = parse(h.cutoff), day = parse(h.day), exp = parse(h.expressCutoff);
     if (!cut || !day || now > day) return null;
-    var label = cut.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-    var shortLabel = cut.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    if (now <= cut) {
-      var days = Math.ceil((cut - now) / 864e5);
-      return { phase: 'before', name: h.name, label: label, shortLabel: shortLabel, days: days };
-    }
+    var at = function (d) {
+      return { label: d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), shortLabel: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), days: Math.ceil((d - now) / 864e5) };
+    };
+    if (now <= cut) return Object.assign({ phase: 'before', name: h.name, express: exp ? at(exp).shortLabel : '' }, at(cut));
+    if (exp && now <= exp) return Object.assign({ phase: 'express', name: h.name }, at(exp));
     return { phase: 'after', name: h.name };
   }
   var T = {
     bar: function (s) {
-      if (s.phase === 'before') return '<strong>Order by ' + s.label + '</strong> for ' + s.name + ' delivery' + (s.days <= 1 ? ' · Last day' : ' · ' + s.days + ' days left');
+      if (s.phase === 'before') return '<strong>Order by ' + s.label + '</strong> for ' + s.name + ' delivery' + (s.days <= 1 ? ' · Last day' : ' · ' + s.days + ' days left') + (s.express ? ' · Express until ' + s.express : '');
+      if (s.phase === 'express') return 'Still time for ' + s.name + ': <strong>choose Express shipping by ' + s.label + '</strong>' + (s.days <= 1 ? ' · Last day' : ' · ' + s.days + ' days left');
       return 'Too late for ' + s.name + ' delivery? <strong>Your moon reading PDF arrives the moment you order.</strong> Give it on the day, the print follows.';
     },
     note: function (s) {
-      if (s.phase === 'before') return '<strong>Order by ' + s.label + ' for ' + s.name + '.</strong> Prints take 2–3 business days to make and 7–10 business days to arrive in most countries.';
+      if (s.phase === 'before') return '<strong>Order by ' + s.label + ' for ' + s.name + '.</strong> Standard shipping takes 4–12 days in the US' + (s.express ? ', or choose Express shipping at checkout until ' + s.express : '') + '.';
+      if (s.phase === 'express') return '<strong>Still time for ' + s.name + '.</strong> Choose Express shipping at checkout by ' + s.label + ' and it’s made and delivered before ' + s.name + '.';
       return '<strong>Giving it for ' + s.name + '?</strong> Your moon reading PDF is ready the moment you order. Print the cover, wrap it, and tell them the print is on its way.';
     },
-    short: function (s) { return s.phase === 'before' ? 'Order by ' + s.shortLabel + ' for ' + s.name + '.' : 'For ' + s.name + ': your reading PDF arrives instantly.'; },
+    short: function (s) { return s.phase === 'before' ? 'Order by ' + s.shortLabel + ' for ' + s.name + '.' : s.phase === 'express' ? 'Choose Express by ' + s.shortLabel + ' for ' + s.name + '.' : 'For ' + s.name + ': your reading PDF arrives instantly.'; },
     faq: function (s) {
-      return s.phase === 'before' ? 'Order by ' + s.label + ' for delivery before ' + s.name + ' in most countries. Prints take 2–3 business days to make and 7–10 business days to arrive.'
-        : 'Delivery before ' + s.name + ' can no longer be guaranteed: prints take 2–3 business days to make and 7–10 business days to arrive.';
+      if (s.phase === 'express') return 'Yes: choose Express shipping at checkout by ' + s.label + ' and it’s made and delivered before ' + s.name + '. Standard shipping won’t make it in time any more.';
+      return s.phase === 'before' ? 'Order by ' + s.label + ' for delivery before ' + s.name + ' with standard shipping' + (s.express ? ', or choose Express shipping by ' + s.express : '') + '. Prints arrive 4–12 days after you order (4–7 days with Express).'
+        : 'Delivery before ' + s.name + ' can no longer be guaranteed: prints arrive 4–12 days after you order, or 4–7 days with Express.';
     }
   };
   window.OMHoliday = { state: state, html: function (kind) { var s = state(); return s ? T[kind](s) : ''; } };

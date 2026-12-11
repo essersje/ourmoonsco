@@ -41,6 +41,7 @@ module.exports = async (req, res) => {
       const h = config.holiday(new Date(now));
       let t3 = now + 72 * HOUR;
       if (h && h.phase === 'before' && h.cutoff.getTime() - 20 * HOUR < t3) t3 = Math.max(now + 30 * HOUR, h.cutoff.getTime() - 20 * HOUR);
+      if (h && h.phase === 'express' && h.expressCutoff.getTime() - 20 * HOUR < t3) t3 = Math.max(now + 30 * HOUR, h.expressCutoff.getTime() - 20 * HOUR);
       const t2 = Math.min(now + 24 * HOUR, t3 - 6 * HOUR);
       // Created last-first, so each email's unsubscribe link can cancel the ones after it.
       const tok3 = lead.token([], contact);

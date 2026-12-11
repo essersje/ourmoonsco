@@ -7,9 +7,6 @@
 
 const C = require('../assets/js/catalog.js');
 
-// Every country Stripe Checkout can ship to (from the Stripe API's AllowedCountry list).
-const COUNTRIES = ["AC", "AD", "AE", "AF", "AG", "AI", "AL", "AM", "AO", "AQ", "AR", "AT", "AU", "AW", "AX", "AZ", "BA", "BB", "BD", "BE", "BF", "BG", "BH", "BI", "BJ", "BL", "BM", "BN", "BO", "BQ", "BR", "BS", "BT", "BV", "BW", "BY", "BZ", "CA", "CD", "CF", "CG", "CH", "CI", "CK", "CL", "CM", "CN", "CO", "CR", "CV", "CW", "CY", "CZ", "DE", "DJ", "DK", "DM", "DO", "DZ", "EC", "EE", "EG", "EH", "ER", "ES", "ET", "FI", "FJ", "FK", "FO", "FR", "GA", "GB", "GD", "GE", "GF", "GG", "GH", "GI", "GL", "GM", "GN", "GP", "GQ", "GR", "GS", "GT", "GU", "GW", "GY", "HK", "HN", "HR", "HT", "HU", "ID", "IE", "IL", "IM", "IN", "IO", "IQ", "IS", "IT", "JE", "JM", "JO", "JP", "KE", "KG", "KH", "KI", "KM", "KN", "KR", "KW", "KY", "KZ", "LA", "LB", "LC", "LI", "LK", "LR", "LS", "LT", "LU", "LV", "LY", "MA", "MC", "MD", "ME", "MF", "MG", "MK", "ML", "MM", "MN", "MO", "MQ", "MR", "MS", "MT", "MU", "MV", "MW", "MX", "MY", "MZ", "NA", "NC", "NE", "NG", "NI", "NL", "NO", "NP", "NR", "NU", "NZ", "OM", "PA", "PE", "PF", "PG", "PH", "PK", "PL", "PM", "PN", "PR", "PS", "PT", "PY", "QA", "RE", "RO", "RS", "RU", "RW", "SA", "SB", "SC", "SD", "SE", "SG", "SH", "SI", "SJ", "SK", "SL", "SM", "SN", "SO", "SR", "SS", "ST", "SV", "SX", "SZ", "TA", "TC", "TD", "TF", "TG", "TH", "TJ", "TK", "TL", "TM", "TN", "TO", "TR", "TT", "TV", "TW", "TZ", "UA", "UG", "US", "UY", "UZ", "VA", "VC", "VE", "VG", "VN", "VU", "WF", "WS", "XK", "YE", "YT", "ZA", "ZM", "ZW", "ZZ"];
-
 const stripe = require('../lib/stripe.js');
 
 // How the Stripe page looks: our name, colours and icon instead of the account's defaults.
@@ -42,7 +39,22 @@ module.exports = async (req, res) => {
   const subtotal = C.subtotal(sel);
   const shipping = C.shippingFor(subtotal);
   const z = C.sizes[sel.size];
-  const est = { minimum: { unit: 'business_day', value: 9 }, maximum: { unit: 'business_day', value: 13 } };
+  // We ship to the US only. Standard shipping, plus paid Express for framed prints and canvas.
+  // Delivery estimates are Gelato's US order-to-door times (printing included), in calendar days.
+  const expressPrice = C.expressPrice(sel);
+  const offerExpress = expressPrice != null;
+  const span = (d) => ({ minimum: { unit: 'day', value: d[0] }, maximum: { unit: 'day', value: d[1] } });
+  const shippingOptions = [{ shipping_rate_data: {
+    type: 'fixed_amount',
+    display_name: shipping ? 'Standard shipping' : 'Free standard shipping',
+    fixed_amount: { amount: shipping, currency: C.currency }, delivery_estimate: span(C.express.standardDays[sel.format]), tax_behavior: 'exclusive',
+    metadata: { gelato_method: 'normal' }
+  } }];
+  if (offerExpress) shippingOptions.push({ shipping_rate_data: {
+    type: 'fixed_amount', display_name: C.express.name,
+    fixed_amount: { amount: expressPrice, currency: C.currency }, delivery_estimate: span(C.express.days[sel.format]), tax_behavior: 'exclusive',
+    metadata: { gelato_method: 'express' }
+  } });
 
   const personalisation = {
     format: sel.format, size: sel.size, size_label: z.cm, frame: sel.frame || '', paper: sel.paper || '', depth: sel.depth || '',
@@ -68,14 +80,11 @@ module.exports = async (req, res) => {
     const params = {
       mode: 'payment',
       line_items: items,
-      shipping_address_collection: { allowed_countries: COUNTRIES },
-      shipping_options: [{ shipping_rate_data: {
-        type: 'fixed_amount', display_name: shipping ? 'Worldwide shipping' : 'Free worldwide shipping',
-        fixed_amount: { amount: shipping, currency: C.currency }, delivery_estimate: est, tax_behavior: 'exclusive'
-      } }],
+      shipping_address_collection: { allowed_countries: C.shipsTo },
+      shipping_options: shippingOptions,
       phone_number_collection: { enabled: true },
       billing_address_collection: 'auto',
-      custom_text: { submit: { message: 'Made to order in 2–3 business days, delivered in 7–10 business days. Personalised items can’t be returned for a change of mind.' } },
+      custom_text: { submit: { message: (offerExpress ? 'Printed and shipped in the US. Need it sooner? Choose Express shipping above. ' : 'Printed and shipped in the US, tracked to your door. ') + 'Personalised items can’t be returned for a change of mind.' } },
       metadata: personalisation,
       payment_intent_data: { metadata: personalisation, statement_descriptor_suffix: 'OUR MOONS' },
       success_url: origin + '/thank-you?session_id={CHECKOUT_SESSION_ID}',

@@ -309,9 +309,11 @@
     if (!occ || occ < now) return '';
     var by = new Date(occ.getTime()); by.setDate(by.getDate() - 21);
     var h = cfg.holiday;
-    if (S.occasion === 'christmas' && h && h.cutoff && S.occasionDate.slice(5) === '12-25' && h.day === S.occasionDate) by = localDay(h.cutoff);
+    var xmas = S.occasion === 'christmas' && h && h.cutoff && S.occasionDate.slice(5) === '12-25' && h.day === S.occasionDate;
+    if (xmas) by = localDay(h.cutoff);
+    if (xmas && now > by && h.expressCutoff && now <= localDay(h.expressCutoff)) return '<strong>Still time for Christmas.</strong> Choose Express shipping at checkout by ' + esc(fmtDay(localDay(h.expressCutoff))) + ' and it’s made and delivered before Christmas.';
     var label = { anniversary: v('{your} anniversary'), birthday: 'the birthday', valentines: 'Valentine’s Day', wedding: v('{your} big day'), christmas: 'Christmas' }[S.occasion];
-    if (now <= by) return '<strong>For ' + esc(label) + ' on ' + esc(fmtDay(occ)) + ', order by ' + esc(fmtDay(by)) + '.</strong> Prints take 2–3 business days to make and 7–10 business days to arrive.';
+    if (now <= by) return '<strong>For ' + esc(label) + ' on ' + esc(fmtDay(occ)) + ', order by ' + esc(fmtDay(by)) + '.</strong> Prints arrive 4–12 days after you order, or 4–7 days with Express shipping.';
     return '<strong>' + esc(cap(label)) + ' is close.</strong> Your moon reading PDF is ready the moment you order, so you’ll have something beautiful to give on the day, and the print follows.';
   }
   function resultHTML() {

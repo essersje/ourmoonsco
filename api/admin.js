@@ -58,7 +58,7 @@ module.exports = async (req, res) => {
   if (url.searchParams.get('shipping') === 'json') {
     res.setHeader('Cache-Control', 'no-store');
     try {
-      const out = { country, live_orders: process.env.GELATO_ORDER_TYPE === 'order', quotes: {} };
+      const out = { country, live_orders: process.env.GELATO_ORDER_TYPE !== 'draft', quotes: {} };
       const picks = [];
       for (const size of Object.keys(C.sizes)) {
         picks.push({ format: 'framed', size, frame: 'natural', paper: 'premium' }, { format: 'poster', size, paper: 'premium' }, { format: 'canvas', size, depth: 'slim' });
@@ -126,6 +126,14 @@ module.exports = async (req, res) => {
     for (let p = 1; p < 2000; p++) { const r = p + C.shippingFor(p * 100) / 100; if ((r - cogs - (r * 0.029 + 0.3)) / r >= 0.5) return p; }
     return NaN;
   };
+  // Express: what the customer pays (catalog.js), what Gelato charges, and the whole-order margin with it.
+  const expressLine = (x, product) => {
+    const ex = C.expressPrice(x.sel), q = x.quote && x.quote.express;
+    if (ex == null) return '<div class="note">Express: not offered</div>';
+    if (!q) return '<div class="note" style="color:var(--warn)">Express: offered at ' + $(ex / 100) + ', but Gelato quoted no express service here</div>';
+    const rev = C.printPrice(x.sel) / 100 + ex / 100, cost = product + q.price, m = rev - cost - (rev * 0.029 + 0.3), pct = m / rev;
+    return `<div class="note"${pct < 0.5 ? ' style="color:var(--warn)"' : ''}>Express: customer pays ${$(ex / 100)}, Gelato ${$(q.price)} (${esc(q.name)}, ${q.min}–${q.max} days) · margin ${Math.round(pct * 100)}%</div>`;
+  };
   const optCard = (x) => {
     const name = C.describe(x.sel).replace(/ \(\d+ × \d+ in\)/, '').replace(' paper', '');
     if (!x.r || !x.r.productUid) return `<div class="opt"><div class="top"><h3>${esc(name)}</h3><span class="badge bad">No match</span></div><div class="note">No Gelato product found in this size. See diagnostics below.</div></div>`;
@@ -144,7 +152,7 @@ module.exports = async (req, res) => {
 <tr><td>Stripe fee (est.)</td><td>${$(fee)}</td></tr><tr class="total"><td>Total cost</td><td>${$(cogs + fee)}</td></tr></table>
 <div class="margin ${cls}"><span>Margin</span><span>${$(margin)} · ${isNaN(pct) ? '—' : Math.round(pct * 100) + '%'}</span></div>
 ${!isNaN(pct) && pct < 0.5 ? `<div class="note" style="color:var(--warn)">Price for 50% margin: ${$(need50(cogs))}</div>` : ''}
-<div class="note">${delivery}</div>${x.r.warn ? `<div class="note" style="color:var(--warn)">${esc(x.r.warn)}</div>` : ''}
+<div class="note">${delivery}</div>${expressLine(x, product)}${x.r.warn ? `<div class="note" style="color:var(--warn)">${esc(x.r.warn)}</div>` : ''}
 <div class="uid">${esc(x.r.productUid)}</div></div>`;
   };
   const section = (format, title) => `<h2>${title}</h2><div class="grid">${rows.filter((x) => x.sel.format === format).map(optCard).join('')}</div>`;
@@ -152,7 +160,7 @@ ${!isNaN(pct) && pct < 0.5 ? `<div class="note" style="color:var(--warn)">Price 
   const avg = margins.length ? Math.round(margins.reduce((a, b) => a + b, 0) / margins.length * 100) + '%' : '—';
   const stripeCheck = await stripe.check().catch((e) => ({ works: false, error: e.message }));
   const chip = (ok, text, warn) => `<span class="chip ${ok ? (warn ? 'warn' : 'ok') : 'bad'}">${esc(text)}</span>`;
-  const live = process.env.GELATO_ORDER_TYPE === 'order';
+  const live = process.env.GELATO_ORDER_TYPE !== 'draft';
 
 
   const diag = cat ? Object.entries(cat.diag || {}).map(([k, d]) => `<details open><summary>${esc(k)} · catalog “${esc(d.catalog || 'none')}” · ${d.count != null ? d.count + ' products in our sizes' : 'no products'}${d.error ? ' · ERROR' : ''}</summary>
