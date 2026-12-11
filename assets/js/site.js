@@ -29,12 +29,32 @@
     window.fbq('init', cfg.metaPixelId);
     window.fbq('track', 'PageView');
   }
-  function apply(rec) { if (rec && rec.marketing && !gpc) loadPixel(); }
+  var ttLoaded = false;
+  function loadTikTok() {
+    if (ttLoaded || !cfg.tiktokPixelId) return;
+    ttLoaded = true;
+    /* TikTok Pixel base code, loaded only with marketing consent. */
+    !function (w, d, t) {
+      w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(
+var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=document.createElement("script")
+;n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};
+
+      ttq.load(cfg.tiktokPixelId);
+      ttq.page();
+    }(window, document, 'ttq');
+  }
+
+  function apply(rec) { if (rec && rec.marketing && !gpc) { loadPixel(); loadTikTok(); } }
+
+  /* Meta event names that TikTok calls something else. */
+  var TT_EVENTS = { Lead: 'SubmitForm', Purchase: 'CompletePayment' };
 
   /* Public helper so other scripts can fire marketing events only when allowed. */
   window.omTrack = function (event, data) {
     var rec = read();
-    if (rec && rec.marketing && !gpc && window.fbq) window.fbq('track', event, data || {});
+    if (!(rec && rec.marketing && !gpc)) return;
+    if (window.fbq) window.fbq('track', event, data || {});
+    if (window.ttq && ttLoaded) window.ttq.track(TT_EVENTS[event] || event, data || {});
   };
 
   function el(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
@@ -45,7 +65,7 @@
     if (banner) return;
     banner = el(
       '<section class="cookie-banner" role="region" aria-label="Cookie choices">' +
-      '<p>We use essential storage to run this site. With your permission we also use marketing cookies to measure our ads. ' +
+      '<p>We use essential storage to run this site. With your permission we also use marketing cookies to measure our ads on Meta and TikTok. ' +
       (gpc ? 'Your browser sends a Global Privacy Control signal, so marketing cookies stay off. ' : '') +
       '<a href="/cookies">Cookie policy</a></p>' +
       '<div class="actions">' +
@@ -70,7 +90,7 @@
         '<p class="small">Choose what we may use. You can change this any time from "Cookie settings" at the bottom of every page.</p>' +
         '<label class="cookie-opt"><input type="checkbox" checked disabled><div><strong>Essential</strong><span>Remembers your choices and keeps checkout secure. Always on.</span></div></label>' +
         '<label class="cookie-opt"><input type="checkbox" name="analytics"><div><strong>Analytics</strong><span>Helps us understand how the site is used. We don’t run any analytics cookies at the moment.</span></div></label>' +
-        '<label class="cookie-opt"><input type="checkbox" name="marketing"><div><strong>Marketing</strong><span>Lets Meta (Facebook and Instagram) measure our ads.' + (gpc ? ' Off because your browser sends a Global Privacy Control signal.' : '') + '</span></div></label>' +
+        '<label class="cookie-opt"><input type="checkbox" name="marketing"><div><strong>Marketing</strong><span>Lets Meta (Facebook and Instagram) and TikTok measure our ads.' + (gpc ? ' Off because your browser sends a Global Privacy Control signal.' : '') + '</span></div></label>' +
         '<div class="actions"><button type="button" class="btn ghost" data-act="reject">Reject non-essential</button><button type="submit" class="btn" value="save">Save choices</button></div>' +
         '</form></dialog>');
       document.body.appendChild(dialog);

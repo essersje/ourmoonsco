@@ -5,6 +5,8 @@ window.OM_CONFIG = {
   // Prices, sizes, frames and papers live in assets/js/catalog.js.
   // Meta (Facebook/Instagram) Pixel ID. Loads only after a visitor accepts marketing cookies.
   metaPixelId: '',
+  // TikTok Pixel ID. Loads only after a visitor accepts marketing cookies.
+  tiktokPixelId: 'DCDT2P3C77U8HJIRSF70',
   // Holiday shipping deadlines. Before `cutoff` the site says "order by …" (standard US shipping).
   // Between `cutoff` and `expressCutoff` it says "choose Express shipping (US) by …". After that, until `day`,
   // it promotes the instant moon reading PDF. Check Gelato's US express delivery dates and adjust.
