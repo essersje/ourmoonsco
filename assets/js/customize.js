@@ -185,7 +185,7 @@
       n1: b.n1, n2: b.n2, a: f.a, ta: f.ta, pa: f.pa, b: f.b, tb: f.tb, pb: f.pb, c: f.c, t: f.t, city: f.city,
       phases: [b.A.name, b.C.name, b.B.name].join(' | '),
       lead: design.lead || '', miles: M.usesMiles ? M.usesMiles() : false
-    });
+    }, { ads: window.omAdIds ? window.omAdIds() : { mk: false } });
     if (window.omTrack) window.omTrack('InitiateCheckout', { value: (C.subtotal(sel) / 100), currency: 'USD' });
     fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })

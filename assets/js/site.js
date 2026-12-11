@@ -44,7 +44,23 @@ var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n
     }(window, document, 'ttq');
   }
 
-  function apply(rec) { if (rec && rec.marketing && !gpc) { loadPixel(); loadTikTok(); } }
+  /* Remember a TikTok ad click id (?ttclid=) for this visit, only once marketing is allowed. */
+  function keepClickId() {
+    try {
+      var c = new URLSearchParams(location.search).get('ttclid');
+      if (c && /^[A-Za-z0-9._-]{1,300}$/.test(c)) sessionStorage.setItem('om_ttclid', c);
+    } catch (e) {}
+  }
+  function apply(rec) { if (rec && rec.marketing && !gpc) { keepClickId(); loadPixel(); loadTikTok(); } }
+
+  /* What checkout needs to report the purchase to TikTok's Events API: only with marketing consent. */
+  window.omAdIds = function () {
+    var rec = read();
+    if (!(rec && rec.marketing && !gpc)) return { mk: false };
+    var ttp = (document.cookie.match(/(?:^|;\s*)_ttp=([^;]+)/) || [])[1] || '';
+    var clid = ''; try { clid = sessionStorage.getItem('om_ttclid') || ''; } catch (e) {}
+    return { mk: true, ttp: decodeURIComponent(ttp), ttclid: clid };
+  };
 
   /* Meta event names that TikTok calls something else. */
   var TT_EVENTS = { Lead: 'SubmitForm', Purchase: 'CompletePayment' };

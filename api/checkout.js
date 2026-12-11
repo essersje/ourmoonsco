@@ -66,6 +66,18 @@ module.exports = async (req, res) => {
     lead: /^[A-Za-z0-9~._-]{0,400}$/.test(b.lead || '') ? (b.lead || '') : '',
     units: b.miles ? 'miles' : 'km'
   };
+  // TikTok Events API: only if she accepted marketing cookies and her browser sends no GPC signal.
+  const ads = b.ads && typeof b.ads === 'object' ? b.ads : {};
+  const gpc = String(req.headers['sec-gpc'] || '') === '1';
+  if (ads.mk === true && !gpc) {
+    const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    personalisation.tt_ok = '1';
+    personalisation.tt_ttp = /^[A-Za-z0-9._|-]{1,200}$/.test(ads.ttp || '') ? ads.ttp : '';
+    personalisation.tt_clid = /^[A-Za-z0-9._-]{1,300}$/.test(ads.ttclid || '') ? ads.ttclid : '';
+    personalisation.tt_ip = clean(req.headers['x-real-ip'] || fwd, 64);
+    personalisation.tt_ua = clean(req.headers['user-agent'], 400);
+    personalisation.tt_url = clean(req.headers.referer, 400);
+  }
   const items = [{
     quantity: 1,
     price_data: {

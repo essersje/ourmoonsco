@@ -8,11 +8,13 @@
 //   GELATO_API_KEY      your Gelato API key
 //   GELATO_ORDER_TYPE   unset or "order" (default: paid orders go straight to production) or "draft" (orders wait in Gelato for you to approve)
 //   SITE_URL            optional, e.g. https://ourmoonsco.vercel.app
+//   TIKTOK_ACCESS_TOKEN optional, reports purchases to TikTok's Events API (see lib/tiktok.js)
 const email = require('../lib/email.js');
 const emails = require('../lib/emails.js');
 const lead = require('../lib/lead.js');
 const stripe = require('../lib/stripe.js');
 const gelato = require('../lib/gelato.js');
+const tiktok = require('../lib/tiktok.js');
 const { orderFromSession } = require('../lib/order.js');
 const C = require('../assets/js/catalog.js');
 
@@ -112,6 +114,24 @@ module.exports = async (req, res) => {
     if (email.enabled() && cust.email) {
       const m = emails.order({ order, readingUrl, origin, express });
       mail.push(email.send({ to: cust.email, ...m }).catch((e) => console.error('order email', e.message)));
+    }
+    // TikTok Events API: the purchase, only for buyers who accepted marketing cookies.
+    const md = session.metadata;
+    if (md.tt_ok === '1' && tiktok.enabled()) {
+      mail.push(tiktok.send({
+        event: 'CompletePayment',
+        eventId: session.id,
+        time: session.created,
+        url: md.tt_url || origin + '/customize',
+        user: { email: cust.email, phone: cust.phone, externalId: cust.email, ttp: md.tt_ttp, ttclid: md.tt_clid, ip: md.tt_ip, ua: md.tt_ua },
+        properties: {
+          currency: String(session.currency || 'usd').toUpperCase(),
+          value: (session.amount_total || 0) / 100,
+          order_id: session.id,
+          content_type: 'product',
+          contents: [{ content_id: [order.format || md.format, md.size].filter(Boolean).join('-'), content_name: 'Three Moons print', quantity: 1, price: (session.amount_subtotal || 0) / 100 }]
+        }
+      }).catch((e) => console.error('tiktok event', e.message)));
     }
     await Promise.all(mail);
 
