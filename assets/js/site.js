@@ -10,7 +10,7 @@
   }
   function save(c) {
     var rec = { analytics: !!c.analytics, marketing: !!c.marketing && !gpc, ts: new Date().toISOString(), gpc: gpc };
-    try { localStorage.setItem(KEY, JSON.stringify(rec)); } catch (e) {}
+    try { localStorage.setItem(KEY, JSON.stringify(rec)); if (!rec.marketing) localStorage.removeItem('om_eh'); } catch (e) {}
     apply(rec);
     document.dispatchEvent(new CustomEvent('om:consent', { detail: rec }));
     return rec;
@@ -40,6 +40,8 @@ var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n
 ;n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};
 
       ttq.load(cfg.tiktokPixelId);
+      var eh = ''; try { eh = localStorage.getItem('om_eh') || ''; } catch (e) {}
+      if (/^[a-f0-9]{64}$/.test(eh)) ttq.identify({ email: eh, external_id: eh });
       ttq.page();
     }(window, document, 'ttq');
   }
@@ -63,14 +65,41 @@ var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n
   };
 
   /* Meta event names that TikTok calls something else. */
-  var TT_EVENTS = { Lead: 'SubmitForm', Purchase: 'CompletePayment' };
+  var TT_EVENTS = { Lead: 'CompleteRegistration' };
+  var allowed = function () { var rec = read(); return !!(rec && rec.marketing && !gpc); };
+
+  /* The print she's looking at: her chosen options if she has picked any, otherwise the default. */
+  function product() {
+    var C = window.OM_CATALOG; if (!C) return null;
+    var s; try { s = C.normalise(JSON.parse(localStorage.getItem('om_selection_v1') || 'null') || {}); } catch (e) { s = C.normalise({}); }
+    return { id: s.format + '-' + s.size, value: C.subtotal(s) / 100 };
+  }
+  /* TikTok's parameters: contents (id, type, name), value and currency. */
+  function ttParams(data) {
+    var p = product() || { id: 'three-moons-print' };
+    var value = data && typeof data.value === 'number' ? data.value : p.value;
+    var out = { contents: [{ content_id: p.id, content_type: 'product', content_name: 'Three Moons print' }], currency: 'USD' };
+    if (typeof value === 'number' && isFinite(value)) out.value = value;
+    return out;
+  }
 
   /* Public helper so other scripts can fire marketing events only when allowed. */
   window.omTrack = function (event, data) {
-    var rec = read();
-    if (!(rec && rec.marketing && !gpc)) return;
+    if (!allowed()) return;
     if (window.fbq) window.fbq('track', event, data || {});
-    if (window.ttq && ttLoaded) window.ttq.track(TT_EVENTS[event] || event, data || {});
+    if (window.ttq && ttLoaded) window.ttq.track(TT_EVENTS[event] || event, ttParams(data));
+  };
+
+  /* Tell TikTok who this is (SHA-256 of the email, hashed in the browser), only with marketing consent.
+     Always resolves, so callers can chain on it safely. */
+  window.omIdentify = function (email) {
+    email = String(email || '').trim().toLowerCase();
+    if (!email || !allowed() || !(window.crypto && crypto.subtle && window.TextEncoder)) return Promise.resolve();
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(email)).then(function (buf) {
+      var hex = Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+      try { localStorage.setItem('om_eh', hex); } catch (e) {}
+      if (window.ttq && ttLoaded) window.ttq.identify({ email: hex, external_id: hex });
+    }).catch(function () {});
   };
 
   function el(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }

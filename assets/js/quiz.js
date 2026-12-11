@@ -287,8 +287,8 @@
           .then(function (res) {
             if (!res.ok) throw new Error(res.j && res.j.error);
             S.lead = res.j.lead || null; S.emailDone = true; save();
-            if (window.omTrack) window.omTrack('Lead', { content_name: 'Moon quiz' });
-            next('replace');
+            var done = function () { if (window.omTrack) window.omTrack('Lead', { content_name: 'Moon quiz' }); next('replace'); };
+            (window.omIdentify ? window.omIdentify(email) : Promise.resolve()).then(done, done);
           })
           .catch(function () { btn.disabled = false; msg.textContent = 'Sorry, we couldn’t send that. You can still see your moons below.'; msg.className = 'small save-msg warn'; });
       });

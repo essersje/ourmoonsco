@@ -119,7 +119,7 @@ module.exports = async (req, res) => {
     const md = session.metadata;
     if (md.tt_ok === '1' && tiktok.enabled()) {
       mail.push(tiktok.send({
-        event: 'CompletePayment',
+        event: 'Purchase',
         eventId: session.id,
         time: session.created,
         url: md.tt_url || origin + '/customize',
@@ -129,7 +129,7 @@ module.exports = async (req, res) => {
           value: (session.amount_total || 0) / 100,
           order_id: session.id,
           content_type: 'product',
-          contents: [{ content_id: [order.format || md.format, md.size].filter(Boolean).join('-'), content_name: 'Three Moons print', quantity: 1, price: (session.amount_subtotal || 0) / 100 }]
+          contents: [{ content_id: [order.format || md.format, md.size].filter(Boolean).join('-'), content_type: 'product', content_name: 'Three Moons print', quantity: 1, price: (session.amount_subtotal || 0) / 100 }]
         }
       }).catch((e) => console.error('tiktok event', e.message)));
     }

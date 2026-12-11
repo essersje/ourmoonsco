@@ -580,7 +580,8 @@
           saveDesign({ fields: o, theme: state.theme, savedAt: Date.now(), lead: res.j.lead || prev.lead || null, partner: PARTNER, page: PAGE });
           msg.textContent = 'Sent. Check your inbox for your three moons.'; msg.className = 'small save-msg ok';
           form.querySelector('.save-row').hidden = true; form.querySelector('.save-consent').hidden = true;
-          if (window.omTrack) window.omTrack('Lead', { content_name: 'Saved design' });
+          var track = function () { if (window.omTrack) window.omTrack('Lead', { content_name: 'Saved design' }); };
+          (window.omIdentify ? window.omIdentify(email) : Promise.resolve()).then(track, track);
         })
         .catch(function () { btn.disabled = false; msg.textContent = "Sorry, we couldn't send that. Please try again."; msg.className = 'small save-msg warn'; });
     });

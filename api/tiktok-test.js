@@ -1,4 +1,4 @@
-// Temporary: sends one test CompletePayment to TikTok's Events API using the Vercel env vars.
+// Temporary: sends one test Purchase to TikTok's Events API using the Vercel env vars.
 // Works only while TIKTOK_TEST_EVENT_CODE is set, so the event lands in Events Manager's
 // "Test events" tab and never in live data. Remove this file once testing is done.
 const tiktok = require('../lib/tiktok.js');
@@ -12,7 +12,7 @@ module.exports = async (req, res) => {
   const id = 'test_' + Date.now();
   try {
     const reply = await tiktok.send({
-      event: 'CompletePayment',
+      event: 'Purchase',
       eventId: id,
       url: 'https://ourmoonsco.com/customize?step=review',
       user: {
@@ -21,7 +21,7 @@ module.exports = async (req, res) => {
       },
       properties: {
         currency: 'USD', value: 129, order_id: id, content_type: 'product',
-        contents: [{ content_id: 'framed-A3', content_name: 'Three Moons print', quantity: 1, price: 119 }]
+        contents: [{ content_id: 'framed-A3', content_type: 'product', content_name: 'Three Moons print', quantity: 1, price: 119 }]
       }
     });
     return res.status(200).json({ sent: true, event_id: id, tiktok: reply });
