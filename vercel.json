@@ -69,6 +69,10 @@
     "api/unsubscribe.js": {
       "maxDuration": 30,
       "includeFiles": "{lib/**,assets/js/**}"
+    },
+    "api/tiktok-test.js": {
+      "maxDuration": 30,
+      "includeFiles": "lib/**"
     }
   },
   "rewrites": [
