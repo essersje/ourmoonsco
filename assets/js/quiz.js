@@ -287,6 +287,7 @@
           .then(function (res) {
             if (!res.ok) throw new Error(res.j && res.j.error);
             S.lead = res.j.lead || null; S.emailDone = true; save();
+            if (window.omStage) window.omStage('save_design');
             var done = function () { if (window.omTrack) window.omTrack('Lead', { content_name: 'Moon quiz' }); next('replace'); };
             (window.omIdentify ? window.omIdentify(email) : Promise.resolve()).then(done, done);
           })
@@ -471,6 +472,8 @@
     box.className = 'qz-screen ' + (scr.cls || 'qz-q');
     box.innerHTML = scr.html();
     if (scr.after) scr.after();
+    if (window.omStage) window.omStage('qz_' + id);
+    if (id === 'result' && window.omStage) window.omStage('moons');
     paintStars();
     var head = box.querySelector('[tabindex="-1"]');
     if (head) head.focus({ preventScroll: true });
@@ -503,6 +506,7 @@
       M.saveDesign({ fields: fields(), theme: S.theme, savedAt: Date.now(), lead: S.lead || null, partner: 'Your partner', page: '/for-us' });
       try { localStorage.setItem('om_selection_v1', JSON.stringify(C.normalise({ format: 'framed', size: REC[S.path || 'a'][0] }))); } catch (err) {}
       if (window.omTrack) window.omTrack('AddToCart', { content_name: 'Three Moons print' });
+      if (window.omStage) window.omStage('continue');
       window.location.href = '/customize';
     }
     else if (act === 'share' || act === 'save-card') shareCard(act === 'share' ? 'share' : 'save');

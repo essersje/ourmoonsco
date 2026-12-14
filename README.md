@@ -117,3 +117,20 @@ The holiday cut-off date lives in `assets/js/config.js` (`holiday`), and the hol
 - When a customer pays for Express, the webhook places the Gelato order with `shipmentMethodUid: "express"`. If Gelato has no express service for that address, it ships standard and refunds the difference automatically.
 - Delivery times on the site, at checkout and in emails are Gelato's US order-to-door estimates (`express.days`, `express.standardDays`). The shipping page (`shipping.html`) repeats the times and Express prices: update it if you change them.
 - Christmas deadlines: `holiday.cutoff` (standard) and `holiday.expressCutoff` in `assets/js/config.js`.
+
+## Sales dashboard (`/admin`)
+
+The same visitor analytics as the Simple Sketch School site, adapted to this funnel: which landing page, campaign and ad each visitor came from, how far they got, and what sold.
+
+**Log in:** open `/admin`. Your browser asks for a username (type anything) and a password: the `ADMIN_PASSWORD` Vercel variable if you set one, otherwise the same token as `/api/admin`. Logging in marks that browser as yours, so your own visits and test orders are left out of the stats, and the Meta and TikTok pixels don't load for you.
+
+**Turn on visitor tracking:** Vercel → Project → Storage → Create Database → Neon (free plan) → connect to all environments → redeploy. The code reads `DATABASE_URL` / `POSTGRES_URL` (or a prefixed `*_DATABASE_URL`) and creates its `events` table itself. Until then `/admin` shows the Stripe numbers only.
+
+What it shows: headline numbers, the funnel, a **landing pages** table (/, /for-him, /for-her, /for-us, /quiz side by side), the sales page drop-off map (section by section), quiz drop-off (screen by screen), the print options steps, breakdowns by campaign, ad, source, device and country, daily numbers, Stripe orders, recent orders and abandoned checkouts, and a "Start fresh" button that wipes visitor data (Stripe is never touched). Filter everything by period, landing page, campaign, source or device.
+
+How it works:
+- `assets/js/analytics.js` gives each browser a random ID and keeps the UTMs, ad click (fbclid, ttclid) and landing page for 30 days (last click wins). It logs stages to `/api/e`, which stores them in Postgres (`lib/events.js`, `lib/db.js`). No names, emails or IP addresses.
+- Stages: `landed`, `sec_<section>` (each `<section>` on the sales pages, keyed by its id or heading id), `scroll_25/50/75/100`, `moons` (revealed in the creator, or quiz result), `save_design`, `continue` ("Choose size & frame"), `qz_<screen>` (each quiz screen), `customize_view`, `cz_<step>`, `checkout_click`, `thankyou_view`, and `purchase` (written by the Stripe webhook from verified payments).
+- Checkout copies the visitor ID, campaign, landing page and device onto the Stripe payment's metadata, so each sale is credited to the right page and ad.
+- Visitors who switch analytics off in cookie settings are still counted, but only for that browser tab (session storage). The cookie and privacy pages describe this.
+- If you add or rename a section on the sales page, add it to `SECTIONS` in `api/dashboard.js` so it gets a label and its place in the drop-off map. New quiz screens go in `QUIZ` there.

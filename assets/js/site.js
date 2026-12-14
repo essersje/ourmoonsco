@@ -4,6 +4,8 @@
   var KEY = 'om_consent_v1';
   var cfg = window.OM_CONFIG || {};
   var gpc = navigator.globalPrivacyControl === true;
+  // Your own browser (marked when you log into /admin): no Meta or TikTok tracking.
+  var internal = /(?:^|;\s*)om_internal=1/.test(document.cookie);
 
   function read() {
     try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; }
@@ -53,12 +55,12 @@ var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n
       if (c && /^[A-Za-z0-9._-]{1,300}$/.test(c)) sessionStorage.setItem('om_ttclid', c);
     } catch (e) {}
   }
-  function apply(rec) { if (rec && rec.marketing && !gpc) { keepClickId(); loadPixel(); loadTikTok(); } }
+  function apply(rec) { if (rec && rec.marketing && !gpc && !internal) { keepClickId(); loadPixel(); loadTikTok(); } }
 
   /* What checkout needs to report the purchase to TikTok's Events API: only with marketing consent. */
   window.omAdIds = function () {
     var rec = read();
-    if (!(rec && rec.marketing && !gpc)) return { mk: false };
+    if (!(rec && rec.marketing && !gpc) || internal) return { mk: false };
     var ttp = (document.cookie.match(/(?:^|;\s*)_ttp=([^;]+)/) || [])[1] || '';
     var clid = ''; try { clid = sessionStorage.getItem('om_ttclid') || ''; } catch (e) {}
     return { mk: true, ttp: decodeURIComponent(ttp), ttclid: clid };
@@ -66,7 +68,7 @@ var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n
 
   /* Meta event names that TikTok calls something else. */
   var TT_EVENTS = { Lead: 'CompleteRegistration' };
-  var allowed = function () { var rec = read(); return !!(rec && rec.marketing && !gpc); };
+  var allowed = function () { var rec = read(); return !!(rec && rec.marketing && !gpc) && !internal; };
 
   /* The print she's looking at: her chosen options if she has picked any, otherwise the default. */
   function product() {
@@ -137,7 +139,7 @@ var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n
         '<h2 id="cookie-title">Cookie preferences</h2>' +
         '<p class="small">Choose what we may use. You can change this any time from "Cookie settings" at the bottom of every page.</p>' +
         '<label class="cookie-opt"><input type="checkbox" checked disabled><div><strong>Essential</strong><span>Remembers your choices and keeps checkout secure. Always on.</span></div></label>' +
-        '<label class="cookie-opt"><input type="checkbox" name="analytics"><div><strong>Analytics</strong><span>Helps us understand how the site is used. We don’t run any analytics cookies at the moment.</span></div></label>' +
+        '<label class="cookie-opt"><input type="checkbox" name="analytics"><div><strong>Analytics</strong><span>Lets us count visits with our own anonymous visitor ID, so we can see which pages work. It stays on our own server and is never shared. Switch it off and we only count your visit until you close the tab.</span></div></label>' +
         '<label class="cookie-opt"><input type="checkbox" name="marketing"><div><strong>Marketing</strong><span>Lets Meta (Facebook and Instagram) and TikTok measure our ads.' + (gpc ? ' Off because your browser sends a Global Privacy Control signal.' : '') + '</span></div></label>' +
         '<div class="actions"><button type="button" class="btn ghost" data-act="reject">Reject non-essential</button><button type="submit" class="btn" value="save">Save choices</button></div>' +
         '</form></dialog>');

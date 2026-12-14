@@ -15,6 +15,7 @@ const lead = require('../lib/lead.js');
 const stripe = require('../lib/stripe.js');
 const gelato = require('../lib/gelato.js');
 const tiktok = require('../lib/tiktok.js');
+const events = require('../lib/events.js');
 const { orderFromSession } = require('../lib/order.js');
 const C = require('../assets/js/catalog.js');
 
@@ -46,6 +47,8 @@ module.exports = async (req, res) => {
     const session = await stripe.get('checkout/sessions/' + event.data.object.id);
     if (session.payment_status !== 'paid') return res.status(200).json({ waiting: session.payment_status });
     if (!session.metadata || !session.metadata.format) return res.status(200).json({ ignored: 'not an Our Moons order' });
+    // The /admin dashboard: record the purchase (once per session, even if Stripe resends the event).
+    await events.recordOrder(session).catch((e) => console.error('record order', e.message));
 
     // Idempotency: Stripe can resend events, so we record the Gelato order on the payment.
     const pi = session.payment_intent ? await stripe.get('payment_intents/' + session.payment_intent) : null;

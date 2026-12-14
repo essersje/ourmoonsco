@@ -580,6 +580,7 @@
           saveDesign({ fields: o, theme: state.theme, savedAt: Date.now(), lead: res.j.lead || prev.lead || null, partner: PARTNER, page: PAGE });
           msg.textContent = 'Sent. Check your inbox for your three moons.'; msg.className = 'small save-msg ok';
           form.querySelector('.save-row').hidden = true; form.querySelector('.save-consent').hidden = true;
+          if (window.omStage) window.omStage('save_design');
           var track = function () { if (window.omTrack) window.omTrack('Lead', { content_name: 'Saved design' }); };
           (window.omIdentify ? window.omIdentify(email) : Promise.resolve()).then(track, track);
         })
@@ -641,6 +642,7 @@
       var pc = document.querySelector('.preview-col').getBoundingClientRect();
       if (pc.top > window.innerHeight * 0.6 || pc.bottom < 0) document.querySelector('.preview-col').scrollIntoView({ behavior: 'smooth', block: 'start' });
       if (window.omTrack) window.omTrack('ViewContent', { content_name: 'Three Moons print' });
+      if (window.omStage) window.omStage('moons');
     });
     document.querySelectorAll('#swatches button').forEach(function (btn) { btn.addEventListener('click', function () { state.theme = btn.dataset.theme; update(); }); });
     $('continue').addEventListener('click', function () {
@@ -649,6 +651,7 @@
       var prev = loadDesign() || {};
       saveDesign({ fields: o, theme: state.theme, savedAt: Date.now(), lead: prev.lead || null, partner: PARTNER, page: PAGE });
       if (window.omTrack) window.omTrack('AddToCart', { content_name: 'Three Moons print' });
+      if (window.omStage) window.omStage('continue');
       window.location.href = '/customize';
     });
     if (saved && saved.fields && location.hash === '#create') $('reveal').click();

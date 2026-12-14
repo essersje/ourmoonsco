@@ -8,6 +8,7 @@
 const C = require('../assets/js/catalog.js');
 
 const stripe = require('../lib/stripe.js');
+const ev = require('../lib/events.js');
 
 // How the Stripe page looks: our name, colours and icon instead of the account's defaults.
 const BRANDING = {
@@ -66,10 +67,20 @@ module.exports = async (req, res) => {
     lead: /^[A-Za-z0-9~._-]{0,400}$/.test(b.lead || '') ? (b.lead || '') : '',
     units: b.miles ? 'miles' : 'km'
   };
+  // For the /admin dashboard: which (anonymous) visitor, campaign and landing page led to this order.
+  // Orders from your own browser (marked when you log into /admin) are tagged internal and left out.
+  const internal = ev.isInternal(req);
+  const om = b.om && typeof b.om === 'object' ? b.om : {};
+  Object.assign(personalisation, ev.attribution(om.attr), {
+    vid: ev.validVid(om.vid) ? om.vid : '',
+    device: ev.deviceFromUA(req.headers['user-agent']),
+    country: clean(req.headers['x-vercel-ip-country'], 4),
+    internal: internal ? '1' : ''
+  });
   // TikTok Events API: only if she accepted marketing cookies and her browser sends no GPC signal.
   const ads = b.ads && typeof b.ads === 'object' ? b.ads : {};
   const gpc = String(req.headers['sec-gpc'] || '') === '1';
-  if (ads.mk === true && !gpc) {
+  if (ads.mk === true && !gpc && !internal) {
     const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
     personalisation.tt_ok = '1';
     personalisation.tt_ttp = /^[A-Za-z0-9._|-]{1,200}$/.test(ads.ttp || '') ? ads.ttp : '';

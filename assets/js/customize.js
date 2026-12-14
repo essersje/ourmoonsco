@@ -160,6 +160,7 @@
   function go(step, push) {
     current = step;
     renderStep();
+    if (window.omStage) window.omStage('cz_' + step);
     if (push !== false) history.pushState({ step: step }, '', '/customize?step=' + step);
     var top = $('step-title').getBoundingClientRect().top;
     if (top < 0 || top > window.innerHeight * 0.5) $('step-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -185,7 +186,8 @@
       n1: b.n1, n2: b.n2, a: f.a, ta: f.ta, pa: f.pa, b: f.b, tb: f.tb, pb: f.pb, c: f.c, t: f.t, city: f.city,
       phases: [b.A.name, b.C.name, b.B.name].join(' | '),
       lead: design.lead || '', miles: M.usesMiles ? M.usesMiles() : false
-    }, { ads: window.omAdIds ? window.omAdIds() : { mk: false } });
+    }, { ads: window.omAdIds ? window.omAdIds() : { mk: false }, om: window.omAnalytics ? window.omAnalytics.ctx() : null });
+    if (window.omStage) window.omStage('checkout_click');
     if (window.omTrack) window.omTrack('InitiateCheckout', { value: (C.subtotal(sel) / 100), currency: 'USD' });
     fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
@@ -210,6 +212,7 @@
     var q = new URLSearchParams(location.search).get('step');
     if (q && steps().indexOf(q) >= 0) current = q;
     history.replaceState({ step: current }, '', '/customize?step=' + current);
+    if (window.omStage) window.omStage('customize_view', 'cz_' + current);
     $('step-body').addEventListener('change', onChange);
     $('step-body').addEventListener('click', function (e) {
       var g = e.target.getAttribute && e.target.getAttribute('data-goto'); if (g) go(g);

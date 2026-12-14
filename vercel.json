@@ -73,12 +73,24 @@
     "api/tiktok-test.js": {
       "maxDuration": 30,
       "includeFiles": "lib/**"
+    },
+    "api/dashboard.js": {
+      "maxDuration": 60,
+      "includeFiles": "{lib/**,assets/js/**}"
+    },
+    "api/e.js": {
+      "maxDuration": 10,
+      "includeFiles": "lib/**"
     }
   },
   "rewrites": [
     {
       "source": "/for-him",
       "destination": "/"
+    },
+    {
+      "source": "/admin",
+      "destination": "/api/dashboard"
     }
   ]
 }
